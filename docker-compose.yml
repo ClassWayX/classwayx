@@ -71,6 +71,7 @@ services:
       - ./lark-bot/.env
     environment:
       DATABASE_URL: ""
+      AUTH_API_KEY: ${AUTH_API_KEY}
     restart: always
     depends_on:
       lark-bot-db-migration:
@@ -102,6 +103,7 @@ services:
       - ./auth/.env
     environment:
       DATABASE_URL: ""
+      AUTH_API_KEY: ${AUTH_API_KEY}
     restart: always
     depends_on:
       auth-db-migration:
