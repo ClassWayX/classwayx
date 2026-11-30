@@ -210,3 +210,5 @@ jobs:
             compose pull postgres db-init lark-bot lark-bot-db-migration auth auth-db-migration
             compose up -d --no-build
             mv release.env.next release.env
+            
+            docker image prune --all --force
