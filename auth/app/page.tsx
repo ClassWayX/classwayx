@@ -40,7 +40,7 @@ async function HomeSession() {
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-5 px-6 py-12">
-      <h1 className="text-2xl font-bold w-full text-center">Auth</h1>
+      <h1 className="text-2xl font-bold w-full text-center">ClassWayX Auth</h1>
       <Suspense fallback={null}>
         <HomeSession />
       </Suspense>
