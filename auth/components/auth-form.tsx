@@ -19,7 +19,10 @@ import { MIN_PASSWORD_LENGTH, signInSchema, signUpSchema } from "@/utils/auth-va
 
 type Credentials = z.infer<typeof signUpSchema>;
 
-export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
+export function AuthForm({ mode, redirectUrl }: {
+  mode: "sign-in" | "sign-up",
+  redirectUrl?: string
+}) {
   const isSignUp = mode === "sign-up";
   const {
     register,
@@ -42,7 +45,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         : await authClient.signIn.username(credentials);
 
       if (!error) {
-        window.location.replace("/");
+        window.location.replace(redirectUrl ?? "/");
         return;
       }
 
@@ -132,7 +135,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         <p className="flex justify-center gap-2 text-sm text-muted-foreground">
           {isSignUp ? "已有账号？" : "还没有账号？"}
           <Link
-            href={isSignUp ? "/sign-in" : "/sign-up"}
+            href={isSignUp ? `/sign-in?redirect_url=${redirectUrl ?? ""}` : `/sign-up?redirect_url=${redirectUrl ?? ""}`}
             className="font-medium text-foreground underline underline-offset-4"
           >
             {isSignUp ? "去登录" : "去注册"}
