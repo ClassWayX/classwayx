@@ -1,4 +1,4 @@
-import {requirePageSession} from "@/utils/requirePageSession";
+import {requireUserId} from "@/utils/requireUserId";
 import {fetchClasses} from "@/app/dashboard/_utils/fetchClasses";
 import ClassNotFound from "@/app/dashboard/_components/ClassNotFound";
 import LoadDashboardFailed from "@/app/dashboard/_components/LoadDashboardFailed";
@@ -8,8 +8,8 @@ import AddClassButton from "@/app/dashboard/_components/AddClassButton";
 export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
-  await requirePageSession("/dashboard");
-  const classesResult = await fetchClasses();
+  const userId = await requireUserId("/dashboard");
+  const classesResult = await fetchClasses(userId);
 
   let dashboardBody;
 

@@ -1,7 +1,7 @@
 import {afterEach, expect, it, vi} from "vitest";
 import {redirect} from "next/navigation";
 import getSession from "./getSession";
-import {requirePageSession} from "./requirePageSession";
+import {requireUserId} from "./requireUserId";
 
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({cookie: "session=test"}),
@@ -21,7 +21,7 @@ it.each(["/dashboard", "/create-class"] as const)("redirects signed-out visitors
   vi.stubEnv("LARK_BOT_URL", "https://bot.example");
   vi.mocked(getSession).mockResolvedValueOnce({status: 200, data: null});
 
-  await expect(requirePageSession(path)).rejects.toThrow("redirect");
+  await expect(requireUserId(path)).rejects.toThrow("redirect");
   expect(getSession).toHaveBeenCalledWith("session=test");
   const url = new URL(vi.mocked(redirect).mock.calls[0][0]);
   expect(url.origin + url.pathname).toBe("https://auth.example/sign-in");
@@ -33,12 +33,12 @@ it("allows a validated session", async () => {
     session: {id: "s", userId: "u", token: "token", createdAt: "", updatedAt: "", expiresAt: ""},
     user: {id: "u", name: "User", email: "u@example.org", emailVerified: true, createdAt: "", updatedAt: ""},
   }});
-  await requirePageSession("/dashboard");
+  await expect(requireUserId("/dashboard")).resolves.toBe("u");
   expect(redirect).not.toHaveBeenCalled();
 });
 
 it("stops rendering if auth rejects the service credential", async () => {
   vi.mocked(getSession).mockResolvedValueOnce({status: 403});
-  await expect(requirePageSession("/dashboard")).rejects.toThrow("403");
+  await expect(requireUserId("/dashboard")).rejects.toThrow("403");
   expect(redirect).not.toHaveBeenCalled();
 });

@@ -1,5 +1,6 @@
 'use server'
 
+import {requireUserId} from "@/utils/requireUserId";
 import * as z from 'zod';
 import createClassFormSchema from "@/types/create-class/createClassFormSchema";
 import {unpackData} from "@/app/create-class/_utils/unpackData";
@@ -9,11 +10,13 @@ import {Err, Ok, Result} from "@/types/result";
 import {SubmitError, SubmitOk} from "@/types/create-class/formSubmitResult";
 
 export async function onSubmit(data: z.infer<typeof createClassFormSchema>): Promise<Result<SubmitOk, SubmitError>> {
+  const userId = await requireUserId("/create-class");
   const unpackedData = unpackData(data);
   try {
     await prisma.class.create({
       data: {
         class_soft_id: unpackedData.classSoftId,
+        created_by_user_id: userId,
         class_name: unpackedData.className,
         push_urls: unpackedData.pushUrls,
       }
@@ -28,6 +31,7 @@ export async function onSubmit(data: z.infer<typeof createClassFormSchema>): Pro
         });
       }
     }
+    throw e;
   }
   return Ok("OK");
 }

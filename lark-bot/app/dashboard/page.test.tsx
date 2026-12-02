@@ -4,7 +4,7 @@ import {Err, Ok} from "@/types/result";
 import Dashboard from "@/app/dashboard/page";
 import {render, screen, within} from "@testing-library/react";
 
-vi.mock("@/utils/requirePageSession", () => ({ requirePageSession: vi.fn() }));
+vi.mock("@/utils/requireUserId", () => ({ requireUserId: vi.fn(async () => "user-a") }));
 
 vi.mock("@/app/dashboard/_utils/fetchClasses", () => ({
   fetchClasses: vi.fn()
@@ -20,6 +20,7 @@ describe("Dashboard tests", () => {
 
     const dashboardPage = await Dashboard();
     render(dashboardPage);
+    expect(fetchClasses).toHaveBeenCalledWith("user-a");
     expect(screen.queryByText("班级列表空空如也")).not.toBeNull();
   });
 

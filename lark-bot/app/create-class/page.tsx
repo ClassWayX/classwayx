@@ -1,7 +1,7 @@
 import CreateClassForm from "./_components/CreateClassForm";
-import {requirePageSession} from "@/utils/requirePageSession";
+import {requireUserId} from "@/utils/requireUserId";
 
 export default async function CreateClass() {
-  await requirePageSession("/create-class");
+  await requireUserId("/create-class");
   return <CreateClassForm />;
 }
