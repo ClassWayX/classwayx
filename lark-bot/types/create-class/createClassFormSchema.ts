@@ -1,6 +1,7 @@
 import * as z from "zod"
 
 const createClassFormSchema = z.object({
+  generateApiKey: z.boolean().default(false),
   classSoftId: z.preprocess(
     (val) => (Number(val)),
     z.number({

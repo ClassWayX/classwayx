@@ -5,6 +5,7 @@ import {Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Table
 import {convertDateToChinese} from "@/utils/convertDateToChinese";
 import ClassActions from "@/app/dashboard/_components/ClassActions";
 import { motion } from "motion/react";
+import {KeyRound} from "lucide-react";
 
 
 export default function ClassTable(props: { classItems: ClassItem[] }) {
@@ -27,7 +28,16 @@ export default function ClassTable(props: { classItems: ClassItem[] }) {
       <TableBody>
         {props.classItems.map(item => (
           <TableRow key={item.class_soft_id}>
-            <TableCell className={"w-60"}>{item.class_name}</TableCell>
+            <TableCell className={"w-60"}>
+              <span className="inline-flex items-center gap-2">
+                {item.class_name}
+                {item.hasApiKey && (
+                  <KeyRound className="size-4 shrink-0 text-muted-foreground" role="img" aria-label="已启用 API Key">
+                    <title>已启用 API Key</title>
+                  </KeyRound>
+                )}
+              </span>
+            </TableCell>
             <TableCell className={"w-40"}>{item.class_soft_id}</TableCell>
             <TableCell className={"w-60"}>{convertDateToChinese(item.created_at)}</TableCell>
             <TableCell className={"w-20 text-center"}>

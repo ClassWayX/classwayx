@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
 import {Button} from "@/components/ui/button";
-import {Ellipsis, Trash, TriangleAlert} from "lucide-react";
+import {Copy, Ellipsis, Trash, TriangleAlert} from "lucide-react";
 import {deleteClass} from "@/app/dashboard/_utils/deleteClass";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel,
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import {ClassItem} from "@/types/dashboard/fetchClassesResult";
 import {useState} from "react";
+import copyApiKey from "@/app/dashboard/_utils/copyApiKey";
 
 export default function ClassActions(props: { classItem: ClassItem }) {
   const [open, setOpen] = useState(false);
@@ -27,6 +28,12 @@ export default function ClassActions(props: { classItem: ClassItem }) {
         <DropdownMenuTrigger render={<Button variant={"ghost"}><Ellipsis /></Button>} />
         <DropdownMenuContent className={"w-40"} align={"start"}>
           <DropdownMenuGroup>
+            {props.classItem.hasApiKey && (
+              <DropdownMenuItem onClick={() => copyApiKey(props.classItem.class_id)}>
+                <Copy />
+                复制 API Key
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               variant={"destructive"}
               onClick={() => {

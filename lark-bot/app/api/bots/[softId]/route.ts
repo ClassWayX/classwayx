@@ -3,6 +3,7 @@ import {parseBody} from "@/app/api/bots/[softId]/_utils/parseBody";
 import {queryPushUrls} from "@/app/api/bots/[softId]/_utils/queryPushUrls";
 import {sendMessageToPushUrl, SendMessageToPushUrlFailure} from "@/app/api/bots/[softId]/_utils/sendMessageToPushUrl";
 
+/** POST /api/bots/{softId}，JSON 请求体为 `{"message":"消息内容"}`，班级启用 API Key 时需携带请求头 `Authorization: Bearer <API Key>`。 */
 export async function POST(
   request: NextRequest,
   context: {
@@ -17,7 +18,7 @@ export async function POST(
   const parseBodyResult = parseBody(body);
   if (!parseBodyResult.ok) return parseBodyResult.error;
 
-  const databaseQueryResult = await queryPushUrls(Number(softId));
+  const databaseQueryResult = await queryPushUrls(Number(softId), request.headers.get("authorization"));
   if (!databaseQueryResult.ok) return databaseQueryResult.error;
 
   const sendMessageResults = await Promise.all(

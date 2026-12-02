@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
+import {Toaster} from "@/components/ui/toast";
 import RootFooter from "@/components/RootFooter";
 
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main className={"h-screen w-full shrink-0 flex flex-col items-center p-8 gap-6"}>
           {children}
         </main>
+        <Toaster />
         <RootFooter />
       </body>
     </html>

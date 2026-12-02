@@ -1,16 +1,18 @@
 import {NextResponse} from "next/server";
 import {Err, Ok, Result} from "@/types/result";
+import {acceptsApiKey} from "@/lib/classApiKey";
 import prisma from "@/lib/prisma";
 
 export type queryPushUrlsSuccess = { push_urls: string[] }
 export type queryPushUrlsFailure = NextResponse
 
-export async function queryPushUrls(classSoftId: number): Promise<Result<queryPushUrlsSuccess, queryPushUrlsFailure>> {
+export async function queryPushUrls(classSoftId: number, authorization: string | null): Promise<Result<queryPushUrlsSuccess, queryPushUrlsFailure>> {
   const databaseQueryResult = await prisma.class.findUnique({
     where: {
       class_soft_id: classSoftId,
     },
     select: {
+      api_key_ciphertext: true,
       push_urls: true
     }
   });
@@ -25,5 +27,18 @@ export async function queryPushUrls(classSoftId: number): Promise<Result<queryPu
     }))
   }
 
-  return Ok(databaseQueryResult);
+  if (databaseQueryResult.api_key_ciphertext !== null &&
+      !acceptsApiKey(databaseQueryResult.api_key_ciphertext, authorization)) {
+    return Err(NextResponse.json({
+      code: "INVALID_API_KEY",
+      message: "需要有效的班级 API Key。",
+      data: null,
+    }, {
+      status: 401,
+      headers: {
+        "WWW-Authenticate": "Bearer"
+      }
+    }));
+  }
+  return Ok({push_urls: databaseQueryResult.push_urls});
 }

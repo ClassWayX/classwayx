@@ -27,6 +27,8 @@ describe("Dashboard tests", () => {
   it("can show classes information after good query result", async () => {
     vi.mocked(fetchClasses).mockResolvedValueOnce(Ok([
       {
+        class_id: 1,
+        hasApiKey: false,
         class_soft_id: 0,
         class_name: "Example class",
         created_at: new Date(),

@@ -5,8 +5,9 @@ import createClassFormSchema from "@/types/create-class/createClassFormSchema";
 import {zodResolver} from "@hookform/resolvers/zod";
 import * as z from "zod";
 import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/components/ui/card";
-import {Field, FieldError, FieldGroup, FieldLabel} from "@/components/ui/field";
+import {Field, FieldDescription, FieldError, FieldGroup, FieldLabel} from "@/components/ui/field";
 import {onSubmit} from "@/app/create-class/_utils/onSubmit";
+import {Checkbox} from "@/components/ui/checkbox";
 import {Input} from "@/components/ui/input";
 import {Button} from "@/components/ui/button";
 import {InputGroup, InputGroupAddon, InputGroupInput} from "@/components/ui/input-group";
@@ -20,6 +21,7 @@ export default function CreateClassForm() {
   const form = useForm<formSchema>({
     resolver: zodResolver(createClassFormSchema) as unknown as Resolver<formSchema>,
     defaultValues: {
+      generateApiKey: false,
       className: "",
       pushUrls: [{url: ''}],
       classSoftId: NaN,
@@ -105,6 +107,23 @@ export default function CreateClassForm() {
                   )}>
                 </Controller>
 
+                <Controller
+                  name="generateApiKey"
+                  control={form.control}
+                  render={({field}) => (
+                    <Field>
+                      <Field orientation="horizontal">
+                        <Checkbox id="generate-api-key" name={field.name} ref={field.ref}
+                          checked={field.value} onBlur={field.onBlur} onCheckedChange={field.onChange}
+                          aria-describedby="api-key-description" />
+                        <FieldLabel htmlFor="generate-api-key">生成 API Key</FieldLabel>
+                      </Field>
+                      <FieldDescription id="api-key-description">
+                        启用后，调用此班级的推送 API 时必须携带 API Key。
+                      </FieldDescription>
+                    </Field>
+                  )}
+                />
                 <Field>
                   <FieldLabel>
                     飞书消息推送 url
