@@ -4,6 +4,8 @@ import {Err, Ok} from "@/types/result";
 import Dashboard from "@/app/dashboard/page";
 import {render, screen, within} from "@testing-library/react";
 
+vi.mock("@/utils/requirePageSession", () => ({ requirePageSession: vi.fn() }));
+
 vi.mock("@/app/dashboard/_utils/fetchClasses", () => ({
   fetchClasses: vi.fn()
 }));
