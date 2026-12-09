@@ -2,19 +2,24 @@
 # 此文件不需要进行版本管理。!override 需要 Docker Compose 2.24.4 或更高版本。
 
 services:
-  # app 暂未启用；需要时同时取消基础文件和此处的注释。
-#  app:
-#    build:
-#      context: ./app
-#      target: dev
-#    image: classwayx-app-dev
-#    container_name: classwayx-app-dev-container
-#    ports: !override
-#      - "3000:3000"
-#    restart: "no"
-#    volumes:
-#      - ./app:/app
-#      - /app/node_modules
+  app-db-migration:
+    image: classwayx-app-migration-dev
+    volumes:
+      - ./app/prisma:/app/prisma
+      - ./app/prisma.config.ts:/app/prisma.config.ts
+
+  app:
+    build:
+      target: dev
+    image: classwayx-app-dev
+    ports: !override
+      - "3000:3000"
+    restart: "no"
+    volumes:
+      - ./app:/app
+      - /app/node_modules
+      - /app/.next
+      - /app/app/generated/prisma
 
   lark-bot-db-migration:
     image: classwayx-lark-bot-migration-dev

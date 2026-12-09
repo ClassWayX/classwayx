@@ -42,13 +42,24 @@ jobs:
         working-directory: lark-bot
         run: npm test -- --run
 
+      - name: 检查主应用
+        working-directory: app
+        run: |
+          npm ci
+          npx prisma generate
+          npm run lint
+          npm run typecheck
+          npm test
+
   build:
     needs: test
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     outputs:
+      lark_bot_digest: ${{ steps.images.outputs.lark_bot }}
+      lark_bot_migration_digest: ${{ steps.images.outputs.lark_bot_migration }}
       app_digest: ${{ steps.images.outputs.app }}
-      migration_digest: ${{ steps.images.outputs.migration }}
+      app_migration_digest: ${{ steps.images.outputs.app_migration }}
       auth_digest: ${{ steps.images.outputs.auth }}
       auth_migration_digest: ${{ steps.images.outputs.auth_migration }}
 
@@ -71,22 +82,34 @@ jobs:
         run: |
           docker buildx bake -f - --push --provenance=false --metadata-file "$RUNNER_TEMP/images.json" <<EOF
           group "default" {
-            targets = ["app", "migration", "auth", "auth_migration"]
+            targets = ["lark_bot", "lark_bot_migration", "app", "app_migration", "auth", "auth_migration"]
           }
           target "base" {
             platforms = ["linux/amd64"]
           }
-          target "app" {
+          target "lark_bot" {
             inherits = ["base"]
             context = "./lark-bot"
             target = "runner"
             tags = ["$ACR_REGISTRY/$ACR_NAMESPACE/classwayx.lark-bot:$GITHUB_SHA"]
           }
-          target "migration" {
+          target "lark_bot_migration" {
             inherits = ["base"]
             context = "./lark-bot"
             target = "migrator"
             tags = ["$ACR_REGISTRY/$ACR_NAMESPACE/classwayx.lark-bot-migration:$GITHUB_SHA"]
+          }
+          target "app" {
+            inherits = ["base"]
+            context = "./app"
+            target = "runner"
+            tags = ["$ACR_REGISTRY/$ACR_NAMESPACE/classwayx.app:$GITHUB_SHA"]
+          }
+          target "app_migration" {
+            inherits = ["base"]
+            context = "./app"
+            target = "migrator"
+            tags = ["$ACR_REGISTRY/$ACR_NAMESPACE/classwayx.app-migration:$GITHUB_SHA"]
           }
           target "auth" {
             inherits = ["base"]
@@ -102,7 +125,7 @@ jobs:
           }
           EOF
 
-          for image in app migration auth auth_migration; do
+          for image in lark_bot lark_bot_migration app app_migration auth auth_migration; do
             digest=$(jq -er --arg image "$image" '.[$image]["containerimage.digest"] | strings | select(test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/images.json")
             printf '%s=%s\n' "$image" "$digest" >> "$GITHUB_OUTPUT"
           done
@@ -129,6 +152,7 @@ jobs:
         id: postgres
         shell: bash
         run: |
+          export AUTH_API_KEY=compose-config-only
           source_image="docker.io/library/$(docker compose --env-file .env.example -f docker-compose.yml \
             config --no-env-resolution --images postgres)"
           target_image="$ACR_REGISTRY/$ACR_NAMESPACE/classwayx.postgres:${source_image##*:}"
@@ -156,16 +180,22 @@ jobs:
 
       - name: 生成本次发布的镜像地址
         env:
+          LARK_BOT_DIGEST: ${{ needs.build.outputs.lark_bot_digest }}
+          LARK_BOT_MIGRATION_DIGEST: ${{ needs.build.outputs.lark_bot_migration_digest }}
           APP_DIGEST: ${{ needs.build.outputs.app_digest }}
-          MIGRATION_DIGEST: ${{ needs.build.outputs.migration_digest }}
+          APP_MIGRATION_DIGEST: ${{ needs.build.outputs.app_migration_digest }}
           AUTH_DIGEST: ${{ needs.build.outputs.auth_digest }}
           AUTH_MIGRATION_DIGEST: ${{ needs.build.outputs.auth_migration_digest }}
           POSTGRES_DIGEST: ${{ needs.postgres.outputs.digest }}
         run: |
           printf 'LARK_BOT_IMAGE=%s/%s/classwayx.lark-bot@%s\n' \
-            "$ACR_REGISTRY" "$ACR_NAMESPACE" "$APP_DIGEST" > release.env.next
+            "$ACR_REGISTRY" "$ACR_NAMESPACE" "$LARK_BOT_DIGEST" > release.env.next
           printf 'LARK_BOT_MIGRATION_IMAGE=%s/%s/classwayx.lark-bot-migration@%s\n' \
-            "$ACR_REGISTRY" "$ACR_NAMESPACE" "$MIGRATION_DIGEST" >> release.env.next
+            "$ACR_REGISTRY" "$ACR_NAMESPACE" "$LARK_BOT_MIGRATION_DIGEST" >> release.env.next
+          printf 'APP_IMAGE=%s/%s/classwayx.app@%s\n' \
+            "$ACR_REGISTRY" "$ACR_NAMESPACE" "$APP_DIGEST" >> release.env.next
+          printf 'APP_MIGRATION_IMAGE=%s/%s/classwayx.app-migration@%s\n' \
+            "$ACR_REGISTRY" "$ACR_NAMESPACE" "$APP_MIGRATION_DIGEST" >> release.env.next
           printf 'AUTH_IMAGE=%s/%s/classwayx.auth@%s\n' \
             "$ACR_REGISTRY" "$ACR_NAMESPACE" "$AUTH_DIGEST" >> release.env.next
           printf 'AUTH_MIGRATION_IMAGE=%s/%s/classwayx.auth-migration@%s\n' \
@@ -207,7 +237,7 @@ jobs:
                 -f docker-compose.yml "$@"
             }
 
-            compose pull postgres db-init lark-bot lark-bot-db-migration auth auth-db-migration
+            compose pull app app-db-migration postgres db-init lark-bot lark-bot-db-migration auth auth-db-migration
             compose up -d --no-build
             mv release.env.next release.env
             

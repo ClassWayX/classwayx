@@ -44,10 +44,12 @@ cp docker-compose.override.yml.example docker-compose.override.yml
 ```bash
 cp .env.example .env
 
+cp app/.env.example app/.env
+cp auth/.env.example auth/.env
 cp lark-bot/.env.example lark-bot/.env
 ```
 
-补全所有的环境变量。
+设置根目录的共享 `AUTH_API_KEY`、各服务数据库凭据、auth 的 `BETTER_AUTH_SECRET` 和 bot 的加密密钥。app 的 `DATABASE_URL` 供迁移使用，`APP_USER_DATABASE_URL` 供运行服务使用。
 
 ### 4. 运行开发环境应用
 
@@ -55,9 +57,7 @@ cp lark-bot/.env.example lark-bot/.env
 docker compose up
 ```
 
-运行成功后，可以前往 [http://localhost:3001/](http://localhost:3001/)（或自定义的端口）查看飞书机器人管理页面。
-
-`app` 服务目前默认关闭，需要时同时取消两个 Compose 文件中对应服务的注释。
+本地主应用使用 [localhost:3000](http://localhost:3000/)，飞书机器人使用 [localhost:3001](http://localhost:3001/)，认证服务使用 [localhost:3002](http://localhost:3002/)。主应用通过容器内网向 auth 查询会话。自定义开发端口时，请同步更新 `app/.env` 中的 `APP_SIGN_IN_URL`、`APP_RETURN_URL` 和 `auth/.env` 中的 `BETTER_AUTH_URL`。
 
 ### 5. 日常开发
 
@@ -82,7 +82,7 @@ docker compose down
 
 `docker-compose.yml` 定义生产配置：应用使用 `runner` 镜像阶段，数据库迁移使用独立的 `migrator` 镜像阶段，源码和 Prisma 文件包含在各自镜像中。数据库初始化使用部署目录中的 `db_init.sql`。
 
-本地 `docker compose up` 自动合并未纳入版本管理的 `docker-compose.override.yml`，将应用切换为 `dev` 阶段并挂载源码。开发端口通过 `!override` 替换为 `3001`；PostgreSQL 仅在开发环境发布到 `127.0.0.1:5432`。Prisma 客户端在开发镜像构建时生成，开发 override 使用独立的匿名卷保存生成结果。修改 schema 后可执行 `docker compose exec lark-bot npx prisma generate` 重新生成。
+本地 `docker compose up` 自动合并未纳入版本管理的 `docker-compose.override.yml`，将应用切换为 `dev` 阶段并挂载源码。三个服务的开发端口通过 `!override` 分别替换为 `3000`、`3001`、`3002`；PostgreSQL 仅在开发环境发布到 `127.0.0.1:5432`。Prisma 客户端在开发镜像构建时生成，开发 override 使用独立的匿名卷保存生成结果。修改 schema 后可执行 `docker compose exec lark-bot npx prisma generate` 重新生成。
 
 生产命令始终显式指定 `-f docker-compose.yml`，仅加载基础文件：
 
@@ -91,7 +91,7 @@ docker compose down
 docker compose -f docker-compose.yml config -q
 
 # 在本地或 CI 中构建生产应用与迁移镜像
-docker compose -f docker-compose.yml build lark-bot lark-bot-db-migration
+docker compose -f docker-compose.yml build app app-db-migration lark-bot lark-bot-db-migration auth auth-db-migration
 
 # 启动生产配置
 docker compose -f docker-compose.yml up -d --no-build
@@ -101,7 +101,7 @@ docker compose -f docker-compose.yml up -d --no-build
 
 ### 通过 ACR 自动部署
 
-`.github/workflows/deploy.yml` 在推送到 `main` 后自动部署。先使用 Node.js 24 安装依赖、生成测试所需的 Prisma Client，再执行 `npm test -- --run`，测试通过后才构建、推送镜像并部署。测试失败时会停止后续步骤。生产发布串行执行。
+`.github/workflows/deploy.yml` 在推送到 `main` 后自动部署。先使用 Node.js 24 安装依赖、生成测试所需的 Prisma Client，再执行 `npm test -- --run`，主应用另行执行 lint、类型检查和会话测试。检查通过后才构建、推送镜像并部署。测试失败时会停止后续步骤。生产发布串行执行。
 
 GitHub Actions 将应用和迁移镜像构建为 `linux/amd64`，并复制生产服务器所需的 PostgreSQL 官方 `linux/amd64` 镜像。镜像均推送到阿里云北京 ACR 个人版。
 
@@ -109,6 +109,7 @@ GitHub Actions 将应用和迁移镜像构建为 `linux/amd64`，并复制生产
 | --- | --- |
 | Registry | 从 Secret `ACR_REGISTRY` 读取 |
 | 命名空间 | 从 Secret `ACR_NAMESPACE` 读取 |
+| 主应用镜像仓库 | `classwayx.app`、`classwayx.app-migration` |
 | 飞书机器人镜像仓库 | `classwayx.lark-bot`、`classwayx.lark-bot-migration` |
 | 认证服务镜像仓库 | `classwayx.auth`、`classwayx.auth-migration` |
 | PostgreSQL 镜像仓库 | `classwayx.postgres` |
@@ -129,11 +130,11 @@ GitHub Actions 将应用和迁移镜像构建为 `linux/amd64`，并复制生产
 | `SERVER_USER` | SSH 登录用户，沿用现有配置 |
 | `SERVER_SSH_SECRET_KEY` | SSH 私钥，沿用现有配置 |
 
-Registry 和命名空间从 GitHub Secrets 读取，仓库名在 workflow 中配置。Actions 和服务器均使用上述 ACR 凭据登录镜像仓库。如果命名空间关闭了自动创建仓库，首次发布前需在该命名空间创建 `classwayx.postgres`。
+Registry 和命名空间从 GitHub Secrets 读取，仓库名在 workflow 中配置。Actions 和服务器均使用上述 ACR 凭据登录镜像仓库。如果命名空间关闭了自动创建仓库，首次发布前需在该命名空间创建尚不存在的镜像仓库，包括主应用的两个仓库。
 
 #### 服务器目录和发布顺序
 
-部署继续使用 `/home/<SERVER_USER>/classwayx` 目录，SSH 用户需能执行 Docker 并写入该目录。首次发布前，该目录需保留已有的 `.env` 和 `lark-bot/.env`，其中包含数据库和应用运行所需的配置。
+部署继续使用 `/home/<SERVER_USER>/classwayx` 目录，SSH 用户需能执行 Docker 并写入该目录。首次发布前，该目录需配置根目录 `.env`（含 `APP_DB_NAME`、`APP_USER`、`APP_USER_PASSWORD` 和非空 `AUTH_API_KEY`），并准备 `app/.env`、`auth/.env` 和 `lark-bot/.env`，其中包含数据库和应用运行所需的配置。
 
 Actions 只上传 `docker-compose.yml`、`db_init.sql` 和本次镜像地址文件 `release.env.next`。成功部署后的目录至少包含：
 
@@ -141,13 +142,15 @@ Actions 只上传 `docker-compose.yml`、`db_init.sql` 和本次镜像地址文�
 docker-compose.yml
 db_init.sql
 .env
+app/.env
+auth/.env
 lark-bot/.env
 release.env
 ```
 
 服务器使用根目录 `.env` 和 `release.env.next` 两份环境变量文件，并显式指定基础 Compose 文件。`postgres` 和 `db-init` 共用发布文件中的 `POSTGRES_IMAGE`。服务器从 ACR 拉取 PostgreSQL、应用和迁移镜像后，执行一次 `docker compose up -d --no-build`。Compose 根据已有的 `depends_on` 等待 PostgreSQL 健康、初始化和 Prisma 迁移成功，再启动应用。
 
-Compose 启动流程报错时，脚本会停止部署。应用未配置健康检查，因此该步骤确认的是启动命令成功。
+主应用使用宿主机端口 6700。同域网关将 `/` 转给 app，将 `/sign-in`、`/sign-up`、`/api/auth/*` 和 auth 的 `/_next/*` 转给 auth（6702）。主应用生产静态资源使用 `/app-assets/_next/static/*`，沿用 app 的路由即可，Next.js 会处理该前缀。生产服务器的 `app/.env` 使用 `APP_SIGN_IN_URL=/sign-in` 和 `APP_RETURN_URL=/`。
 
 发布成功后，`release.env.next` 才会替换为 `release.env`，保存本次发布使用的镜像地址。发布后可查看服务状态。
 
@@ -158,6 +161,8 @@ docker compose --env-file .env --env-file release.env -f docker-compose.yml ps
 两份 `--env-file` 都需要保留：`.env` 提供数据库配置，`release.env` 提供镜像地址。部署目录和 Compose 项目名沿用原值，以继续使用已有 PostgreSQL 数据卷。
 
 ## 数据库更改和迁移
+
+app 初始 schema 只配置 Prisma 和 PostgreSQL。迁移目录可为空，部署仍执行 `prisma migrate deploy`，以后随实际业务模型提交迁移。
 
 ### 1. 配置 DNS
 
@@ -184,7 +189,7 @@ sudo vim /etc/hosts # 在 macOS & Linux 上运行
 
 [数据库初始化脚本](db_init.sql)（`db_init.sql`）。
 
-[应用](/app)（`/app`）。网页应用本体，使用 Next.js 构建。（注释状态）
+[应用](/app)（`/app`）。网页应用本体，使用 Next.js 构建。
 
 [飞书机器人消息推送](/lark-bot)（`/lark-bot`）。处理飞书自定义机器人消息推送的微服务。
 
