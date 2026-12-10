@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client"
   output   = "../app/generated/prisma"
@@ -6,4 +5,45 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+model Student {
+  id           String        @id @default(uuid(7))
+  name         String        @unique
+  transactions Transaction[]
+  createdAt    DateTime      @default(now())
+  deletedAt    DateTime?
+  groups       Group[]
+  clusters     Cluster[]
+}
+
+model Transaction {
+  id          String    @id @default(uuid(7))
+  value       Int
+  description String
+  student     Student   @relation(fields: [studentId], references: [id])
+  studentId   String
+  clusters    Cluster[]
+  createdAt   DateTime  @default(now())
+  deletedAt   DateTime?
+}
+
+model Group {
+  id        String    @id @default(uuid(7))
+  name      String
+  students  Student[]
+  clusters  Cluster[]
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+}
+
+/// 一个聚合体，可以用来灵活地统计分数
+model Cluster {
+  id           String        @id @default(uuid(7))
+  name         String
+  groups       Group[]
+  students     Student[]
+  transactions Transaction[]
+  createdAt    DateTime      @default(now())
+  deletedAt    DateTime?
 }
