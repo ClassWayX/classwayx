@@ -9,6 +9,7 @@ datasource db {
 
 model Student {
   id           String        @id @default(uuid(7))
+  userId       String        @unique
   name         String        @unique
   transactions Transaction[]
   createdAt    DateTime      @default(now())
@@ -19,6 +20,7 @@ model Student {
 
 model Transaction {
   id          String    @id @default(uuid(7))
+  userId      String    @unique
   value       Int
   description String
   student     Student   @relation(fields: [studentId], references: [id])
@@ -30,6 +32,7 @@ model Transaction {
 
 model Group {
   id        String    @id @default(uuid(7))
+  userId    String    @unique
   name      String
   students  Student[]
   clusters  Cluster[]
@@ -40,6 +43,7 @@ model Group {
 /// 一个聚合体，可以用来灵活地统计分数
 model Cluster {
   id           String        @id @default(uuid(7))
+  userId       String        @unique
   name         String
   groups       Group[]
   students     Student[]
