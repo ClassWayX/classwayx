@@ -17,3 +17,5 @@ export async function requireUserProfile(path: string) {
   destination.searchParams.set("redirect_url", returnUrl);
   redirect(signInUrl.startsWith("/") ? destination.pathname + destination.search + destination.hash : destination.href);
 }
+
+export type UserProfile = Awaited<ReturnType<typeof requireUserProfile>>
