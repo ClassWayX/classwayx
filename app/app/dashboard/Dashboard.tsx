@@ -100,7 +100,9 @@ function DashboardContent({userProfile}: { userProfile: UserProfile }) {
           title={expanded ? "收起侧栏" : "展开侧栏"}
           aria-expanded={expanded}
         />
-        <ActiveSection />
+        <div className="px-6 pb-4 pt-2">
+          <ActiveSection />
+        </div>
       </SidebarInset>
     </>
   );
