@@ -2,7 +2,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/mcp/route";
-import { authenticateKey, generateKey, listKeys } from "./keys";
+import { authenticateKey, generateKey, listKeys, rotateKey } from "./keys";
 import { getPrisma } from "@/lib/prisma";
 
 const url = new URL("https://classwayx.example/api/mcp");
@@ -71,6 +71,21 @@ describe.skipIf(!databaseUrl)("MCP over Streamable HTTP", () => {
       db.group.deleteMany(filter), db.student.deleteMany(filter), db.mcpApiKey.deleteMany(filter)]);
     await db.$disconnect();
     vi.unstubAllEnvs();
+  });
+
+  it("rotates only the confirmed key and rejects concurrent stale confirmations", async () => {
+    const old = (await generateKey(bob, "READ"))!;
+    const rotate = () => rotateKey(bob, "READ", old.record.createdAt);
+    const issued = (await Promise.all([rotate(), rotate()])).filter(result => result !== null);
+    expect(issued).toHaveLength(1);
+    expect(await rotate()).toBeNull();
+    const rejected = await POST(new Request(url, { method: "POST", headers: { Authorization: "Bearer " + old.key } }));
+    expect(rejected.status).toBe(401);
+    const replacement = await connect(issued[0].key);
+    expect((await replacement.listTools()).tools.map(tool => tool.name)).not.toContain("create_student");
+    expect((await other.listTools()).tools.map(tool => tool.name)).toContain("create_student");
+    expect((await reader.listTools()).tools.length).toBeGreaterThan(0);
+    expect(await listKeys(bob)).toHaveLength(2);
   });
 
   it("authenticates discovery and enforces read-only tools on direct calls", async () => {

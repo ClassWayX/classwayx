@@ -3,11 +3,15 @@
 import { useEffect, useState, useTransition, useSyncExternalStore } from "react";
 import type { McpScope } from "@/app/generated/prisma/client";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { createDashboardKey, listDashboardKeys } from "../_utils/mcp-actions";
+import { createDashboardKey, listDashboardKeys, rotateDashboardKey } from "../_utils/mcp-actions";
 
 const labels = { READ: "只读", READ_WRITE: "读写" } as const;
 const scopes = ["READ", "READ_WRITE"] as const;
@@ -41,26 +45,30 @@ export default function McpServersSection() {
 
   const url = useSyncExternalStore(subscribe, endpoint, () => "/api/mcp");
   const [scope, setScope] = useState<McpScope | null>(null);
+  const [confirmScope, setConfirmScope] = useState<McpScope | null>(null);
   const [secret, setSecret] = useState("");
   const [pending, startTransition] = useTransition();
   const config = JSON.stringify({ mcpServers: { classwayx: {
     type: "http", url, headers: { Authorization: "Bearer <API_KEY>" },
   } } }, null, 2);
 
-  function generate(requested: McpScope) {
+  function generate(requested: McpScope, expectedCreatedAt?: Date) {
+    setConfirmScope(null);
     setScope(requested);
     const title = labels[requested] + " Key";
     const id = toast.add({ type: "loading", title: "正在生成" + title + "…", timeout: 0 });
     startTransition(async () => {
       try {
-        const result = await createDashboardKey(requested);
+        const result = expectedCreatedAt
+          ? await rotateDashboardKey(requested, expectedCreatedAt)
+          : await createDashboardKey(requested);
         if (result) {
           setSecret(result.key);
           toast.add({ id, type: "success", title: title + " 已生成", timeout: 5000 });
-          setKeys(previous => [...(Array.isArray(previous) ? previous : []), result.record]);
+          setKeys(previous => [...(Array.isArray(previous) ? previous.filter(key => key.scope !== requested) : []), result.record]);
         } else {
           setScope(null);
-          toast.add({ id, type: "info", title: title + " 已存在", timeout: 5000 });
+          toast.add({ id, type: "info", title: expectedCreatedAt ? "Key 已变更，请重新确认" : title + " 已存在", timeout: 5000 });
           reloadKeys();
         }
       } catch {
@@ -108,7 +116,29 @@ export default function McpServersSection() {
                 {record ? `已生成于 ${record.createdAt.toISOString().slice(0, 10)} UTC` : "未生成"}
               </p>
             </div>
-            {!record && <Button disabled={pending} onClick={() => generate(item)}>生成{labels[item]} Key</Button>}
+            {record ? (
+              <AlertDialog open={confirmScope === item} onOpenChange={open => setConfirmScope(open ? item : null)}>
+                <AlertDialogTrigger render={<Button variant="outline" disabled={pending} />}>
+                  生成新 Key
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>替换{labels[item]} Key？</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      确认后，当前{labels[item]} Key 将立即失效。请复制新 Key，并更新使用旧 Key 的客户端。
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>取消</AlertDialogCancel>
+                    <AlertDialogAction variant="destructive" disabled={pending} onClick={() => generate(item, record.createdAt)}>
+                      撤销旧 Key 并生成新 Key
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            ) : (
+              <Button disabled={pending} onClick={() => generate(item)}>生成{labels[item]} Key</Button>
+            )}
           </div>
         );
       })}
