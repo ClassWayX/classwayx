@@ -1,0 +1,136 @@
+import { randomUUID, createHash } from "node:crypto";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { POST } from "@/app/api/mcp/route";
+import { authenticateKey, generateKey, listKeys } from "./keys";
+import { getPrisma } from "@/lib/prisma";
+
+const url = new URL("https://classwayx.example/api/mcp");
+
+it("requires Bearer authentication without Origin and rejects every supplied Origin", async () => {
+  expect((await POST(new Request(url, { method: "POST" }))).status).toBe(401);
+  for (const origin of [url.origin, "https://unknown.example", "null", ""]) {
+    const request = new Request(url, { method: "POST", headers: { origin } });
+    expect((await POST(request)).status).toBe(403);
+  }
+});
+
+// Run against a migrated, disposable PostgreSQL database with the app schema.
+const databaseUrl = process.env.MCP_TEST_DATABASE_URL;
+describe.skipIf(!databaseUrl)("MCP over Streamable HTTP", () => {
+  const alice = randomUUID();
+  const bob = randomUUID();
+  const clients: Client[] = [];
+  let reader: Client;
+  let writer: Client;
+  let other: Client;
+
+  async function connect(key: string) {
+    const client = new Client({ name: "integration-test", version: "1" });
+    await client.connect(new StreamableHTTPClientTransport(url, {
+      requestInit: { headers: { Authorization: `Bearer ${key}` } },
+      fetch: (input, init) => POST(new Request(input, init)),
+    }));
+    clients.push(client);
+    return client;
+  }
+  async function invoke(client: Client, name: string, args: Record<string, unknown>) {
+    const result = await client.callTool({ name, arguments: args });
+    const item = result.content[0];
+    if (item.type !== "text" || result.isError) throw new Error(item.type === "text" ? item.text : "Invalid response");
+    return JSON.parse(item.text);
+  }
+  const create = (kind: string, name: string) => invoke(writer, "create_" + kind, { name });
+  const add = (kind: string, id: string, studentIds: string[], groupIds?: string[]) =>
+    invoke(writer, "change_" + kind + "_members", { id, operation: "add", studentIds, groupIds });
+
+  beforeAll(async () => {
+    vi.stubEnv("APP_USER_DATABASE_URL", databaseUrl!);
+    expect(await listKeys(alice)).toEqual([]);
+    const attempts = await Promise.all([generateKey(alice, "READ"), generateKey(alice, "READ")]);
+    const issued = attempts.filter(item => item !== null);
+    expect(issued).toHaveLength(1);
+    const { key } = issued[0];
+    expect(key).toMatch(/^cwx_r_/);
+    const stored = await getPrisma().mcpApiKey.findFirstOrThrow({ where: { userId: alice } });
+    expect(stored.keyHash).toBe(createHash("sha256").update(key).digest("hex"));
+    expect(await authenticateKey("Bearer " + key.replace("cwx_r_", "cwx_rw_"))).toBeNull();
+    expect(await listKeys(alice)).toEqual([{ scope: "READ", createdAt: stored.createdAt }]);
+    reader = await connect(key);
+    const rw = await generateKey(alice, "READ_WRITE");
+    expect(rw!.key).toMatch(/^cwx_rw_/);
+    writer = await connect(rw!.key);
+    other = await connect((await generateKey(bob, "READ_WRITE"))!.key);
+  });
+
+  afterAll(async () => {
+    await Promise.all(clients.map(client => client.close()));
+    const db = getPrisma();
+    const filter = { where: { userId: { in: [alice, bob] } } };
+    await db.$transaction([db.transaction.deleteMany(filter), db.cluster.deleteMany(filter),
+      db.group.deleteMany(filter), db.student.deleteMany(filter), db.mcpApiKey.deleteMany(filter)]);
+    await db.$disconnect();
+    vi.unstubAllEnvs();
+  });
+
+  it("authenticates discovery and enforces read-only tools on direct calls", async () => {
+    const names = (await reader.listTools()).tools.map(tool => tool.name);
+    expect(names).toContain("get_cluster");
+    expect(names).not.toContain("create_student");
+    await expect(invoke(reader, "create_student", { name: "x" })).rejects.toThrow();
+  });
+
+  it("scopes searches, details, writes and relationship targets to the key owner", async () => {
+    const student = await create("student", "同名");
+    await invoke(other, "create_student", { name: "同名" });
+    expect(await invoke(other, "list_students", { query: "同名" })).toHaveLength(1);
+    await expect(invoke(other, "get_student", { id: student.id })).rejects.toThrow();
+    await expect(invoke(other, "rename_student", { id: student.id, name: "x" })).rejects.toThrow();
+    const group = await invoke(other, "create_group", { name: "B" });
+    await expect(invoke(other, "change_group_members", {
+      id: group.id, studentIds: [student.id], operation: "add",
+    })).rejects.toThrow();
+  });
+
+  it("rejects all overlapping membership paths and rolls back the whole change", async () => {
+    const { id: student } = await create("student", "组员");
+    const { id: second } = await create("student", "其他学生");
+    const { id: group } = await create("group", "一组");
+    const { id: group2 } = await create("group", "二组");
+    const { id: cluster } = await create("cluster", "年级");
+    await add("cluster", cluster, [], [group, group2]);
+    const race = await Promise.allSettled([add("group", group, [student]), add("group", group2, [student])]);
+    expect(race.filter(item => item.status === "fulfilled")).toHaveLength(1);
+    await expect(add("cluster", cluster, [second, student])).rejects.toThrow("重复");
+    expect((await invoke(reader, "get_cluster", { id: cluster })).students).toEqual([]);
+    await add("cluster", cluster, [second]);
+    await expect(add("cluster", cluster, [second])).rejects.toThrow("已加入");
+    const { id: group3 } = await create("group", "三组");
+    await add("group", group3, [student]);
+    await expect(add("cluster", cluster, [], [group3])).rejects.toThrow("重复");
+    await invoke(writer, "change_cluster_members", { id: cluster, operation: "remove", studentIds: [second] });
+    expect((await invoke(reader, "get_cluster", { id: cluster })).students).toEqual([]);
+  });
+
+  it("edits scores and atomically soft-deletes active transactions with the student", async () => {
+    const { id } = await create("student", "记分");
+    const { id: cluster } = await create("cluster", "统计");
+    await add("cluster", cluster, [id]);
+    const args = { studentId: id, value: 5, description: "参与" };
+    const old = await invoke(writer, "create_transaction", args);
+    await invoke(writer, "delete_transaction", { id: old.id });
+    const db = getPrisma();
+    const previous = await db.transaction.findUniqueOrThrow({ where: { id: old.id } });
+    const row = await invoke(writer, "create_transaction", args);
+    await invoke(writer, "update_transaction", { id: row.id, value: -3 });
+    expect((await invoke(reader, "get_cluster", { id: cluster })).score).toBe(-3);
+    expect((await invoke(reader, "get_student", { id })).score).toBe(-3);
+    const deleted = await invoke(writer, "delete_student", { id });
+    expect(deleted.deletedTransactions).toBe(1);
+    expect(await invoke(reader, "list_transactions", { studentId: id })).toEqual([]);
+    expect((await invoke(reader, "get_cluster", { id: cluster })).score).toBe(0);
+    expect((await db.transaction.findUniqueOrThrow({ where: { id: row.id } })).deletedAt?.toISOString()).toBe(deleted.deletedAt);
+    expect((await db.transaction.findUniqueOrThrow({ where: { id: old.id } })).deletedAt).toEqual(previous.deletedAt);
+    await expect(invoke(writer, "create_transaction", args)).rejects.toThrow();
+  });
+});

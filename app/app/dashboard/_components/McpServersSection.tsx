@@ -1,3 +1,137 @@
+"use client";
+
+import { useEffect, useState, useTransition, useSyncExternalStore } from "react";
+import type { McpScope } from "@/app/generated/prisma/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
+import { Separator } from "@/components/ui/separator";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { createDashboardKey, listDashboardKeys } from "../_utils/mcp-actions";
+
+const labels = { READ: "只读", READ_WRITE: "读写" } as const;
+const scopes = ["READ", "READ_WRITE"] as const;
+const subscribe = () => () => {};
+const endpoint = () => new URL("/api/mcp", window.location.origin).href;
+
+type KeyList = Awaited<ReturnType<typeof listDashboardKeys>>;
+
 export default function McpServersSection() {
-  return <h1 className="font-extrabold text-2xl">MCP 服务器</h1>;
+  const [keys, setKeys] = useState<KeyList | "error" | null>(null);
+  const [loadRequest, setLoadRequest] = useState({ retry: false });
+
+  useEffect(() => {
+    let active = true;
+    listDashboardKeys().then(records => {
+      if (!active) return;
+      setKeys(records);
+      if (loadRequest.retry) toast.add({ type: "success", title: "Key 状态已更新" });
+    }).catch(() => {
+      if (!active) return;
+      setKeys("error");
+      toast.add({ type: "error", title: "无法加载 Key 状态", description: "请重试。" });
+    });
+    return () => { active = false; };
+  }, [loadRequest]);
+
+  function reloadKeys(retry = false) {
+    setKeys(null);
+    setLoadRequest({ retry });
+  }
+
+  const url = useSyncExternalStore(subscribe, endpoint, () => "/api/mcp");
+  const [scope, setScope] = useState<McpScope | null>(null);
+  const [secret, setSecret] = useState("");
+  const [pending, startTransition] = useTransition();
+  const config = JSON.stringify({ mcpServers: { classwayx: {
+    type: "http", url, headers: { Authorization: "Bearer <API_KEY>" },
+  } } }, null, 2);
+
+  function generate(requested: McpScope) {
+    setScope(requested);
+    const title = labels[requested] + " Key";
+    const id = toast.add({ type: "loading", title: "正在生成" + title + "…", timeout: 0 });
+    startTransition(async () => {
+      try {
+        const result = await createDashboardKey(requested);
+        if (result) {
+          setSecret(result.key);
+          toast.add({ id, type: "success", title: title + " 已生成", timeout: 5000 });
+          setKeys(previous => [...(Array.isArray(previous) ? previous : []), result.record]);
+        } else {
+          setScope(null);
+          toast.add({ id, type: "info", title: title + " 已存在", timeout: 5000 });
+          reloadKeys();
+        }
+      } catch {
+        setScope(null);
+        toast.add({ id, type: "error", title: "未能取得生成结果", description: "请查看最新的 Key 状态。", timeout: 5000 });
+        reloadKeys();
+      }
+    });
+  }
+
+  async function copy(value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.add({ type: "success", title: label + "已复制" });
+    } catch {
+      toast.add({ type: "error", title: "复制失败", description: "请选中文本并手动复制。" });
+    }
+  }
+
+  return (
+    <section className="flex max-w-2xl flex-col gap-5">
+      <h1 className="text-2xl font-extrabold">MCP 服务器</h1>
+      <div className="flex flex-col gap-2">
+        <h2 className="font-medium">连接地址</h2>
+        <code className="break-all">{url}</code>
+        <details>
+          <summary className="cursor-pointer">客户端配置示例</summary>
+          <pre className="my-3 overflow-auto">{config}</pre>
+          <Button variant="outline" onClick={() => copy(config, "客户端配置")}>复制配置</Button>
+        </details>
+      </div>
+      <Separator />
+      <h2 className="font-medium">API Key</h2>
+      {keys === null && <p role="status">正在加载 Key 状态…</p>}
+      {keys === "error" && <div>
+        <Button variant="outline" onClick={() => reloadKeys(true)}>重新加载 Key 状态</Button>
+      </div>}
+      {Array.isArray(keys) && scopes.map((item) => {
+        const record = keys.find((key) => key.scope === item);
+        return (
+          <div key={item} className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3>{labels[item]} Key</h3>
+              <p className="text-sm text-muted-foreground">
+                {record ? `已生成于 ${record.createdAt.toISOString().slice(0, 10)} UTC` : "未生成"}
+              </p>
+            </div>
+            {!record && <Button disabled={pending} onClick={() => generate(item)}>生成{labels[item]} Key</Button>}
+          </div>
+        );
+      })}
+      <Separator />
+      <h2 className="font-medium">Origin 请求头</h2>
+      <p>注意，服务器会拒绝所有携带<strong>任意 Origin 请求头</strong>的 MCP 连接。</p>
+
+      <Sheet open={scope !== null} onOpenChange={(open) => {
+        if (!open && !pending) { setScope(null); setSecret(""); }
+      }}>
+        <SheetContent showCloseButton={!pending}>
+          <SheetHeader>
+            <SheetTitle>{scope && labels[scope]} API Key</SheetTitle>
+            <SheetDescription>完整密钥只展示这一次，请复制并妥善保存。</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-3 px-4">
+            {secret && <>
+              <Input readOnly value={secret} aria-label="完整 API Key" onFocus={(event) => event.target.select()} />
+              <Button onClick={() => copy(secret, "API Key ")}>复制 Key</Button>
+            </>}
+          </div>
+        </SheetContent>
+      </Sheet>
+    </section>
+  );
 }

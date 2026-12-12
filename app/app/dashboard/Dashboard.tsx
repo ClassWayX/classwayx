@@ -17,12 +17,11 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import McpServersSection from "@/app/dashboard/_components/McpServersSection";
 import ClustersSection from "@/app/dashboard/_components/ClustersSection";
 import StudentsSection from "@/app/dashboard/_components/StudentsSection";
 import TransactionsSection from "@/app/dashboard/_components/TransactionsSection";
 import GroupsSection from "@/app/dashboard/_components/GroupsSection";
-import type {UserProfile} from "@/utils/requireUserProfile";
+import McpServersSection from "./_components/McpServersSection";
 
 const groups = [
   {
@@ -42,15 +41,15 @@ const groups = [
   },
 ];
 
-export default function Dashboard({userProfile}: { userProfile: UserProfile }) {
+export default function Dashboard() {
   return (
     <SidebarProvider className="h-dvh">
-      <DashboardContent userProfile={userProfile} />
+      <DashboardContent />
     </SidebarProvider>
   );
 }
 
-function DashboardContent({userProfile}: { userProfile: UserProfile }) {
+function DashboardContent() {
   const { isMobile, open, openMobile, setOpenMobile } = useSidebar();
   const expanded = isMobile ? openMobile : open;
   const [activeItem, setActiveItem] = useState(groups[0].items[0]);
@@ -60,7 +59,7 @@ function DashboardContent({userProfile}: { userProfile: UserProfile }) {
     <>
       <Sidebar collapsible="icon">
         <SidebarHeader className="px-4 py-4 group-data-[collapsible=icon]:hidden">
-          <h1 className="text-xl font-semibold sm:text-2xl">{userProfile.name} 的班级</h1>
+          <h1 className="text-xl font-semibold sm:text-2xl">班级管理</h1>
         </SidebarHeader>
         <SidebarContent>
           <nav aria-label="控制台导航">

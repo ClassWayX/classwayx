@@ -49,3 +49,17 @@ model Cluster {
   createdAt DateTime  @default(now())
   deletedAt DateTime?
 }
+
+enum McpScope {
+  READ
+  READ_WRITE
+}
+
+model McpApiKey {
+  userId    String
+  scope     McpScope
+  keyHash   String   @unique
+  createdAt DateTime @default(now())
+
+  @@id([userId, scope])
+}
