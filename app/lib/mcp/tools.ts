@@ -19,7 +19,8 @@ const members = byId.extend({ operation: z.enum(["add", "remove"]), studentIds }
 const value = z.int32();
 const description = z.string();
 const namedFields = { id: true, name: true, createdAt: true } as const;
-const transactionFields = { id: true, studentId: true, value: true, description: true, createdAt: true } as const;
+const clusterFields = { ...namedFields, startTime: true, endTime: true } as const;
+const transactionFields = { id: true, studentId: true, value: true, description: true, time: true, createdAt: true } as const;
 type Db = Prisma.TransactionClient;
 
 function paging({ offset, limit }: z.output<typeof page>) {
@@ -78,23 +79,24 @@ export function createServer(userId: string, scope: McpScope) {
   });
 
   const dates = z.iso.datetime({ offset: true });
-  tool("read", "list_transactions", "分页查询有效流水，可按学生 ID 和时间筛选（含起点，不含终点）。",
+  tool("read", "list_transactions", "分页查询有效流水，可按学生 ID 和业务时间 time 筛选（含起点，不含终点）。",
     page.extend({ studentId: id.optional(), from: dates.optional(), until: dates.optional() }),
     (db, args) => db.transaction.findMany({ where: {
-      ...activeTransaction, studentId: args.studentId, createdAt: { gte: args.from, lt: args.until },
+      ...activeTransaction, studentId: args.studentId, time: { gte: args.from, lt: args.until },
     }, select: transactionFields, ...paging(args) }));
   tool("read", "get_transaction", "查看一笔有效积分流水。", byId,
     (db, { id }) => db.transaction.findFirstOrThrow({ where: { ...activeTransaction, id }, select: transactionFields }));
-  tool("write", "create_transaction", "为指定学生记录整数积分和说明。", z.object({ studentId: id, value, description }),
+  tool("write", "create_transaction", "为指定学生记录整数积分和说明。省略 time 时使用当前时间。补录时请指定实际发生时间，例如今天可以补录昨天的流水。",
+    z.object({ studentId: id, value, description, time: dates.optional().describe("业务发生时间（含时区的 ISO 8601），省略时使用当前时间。") }),
     async (db, args) => {
       await db.student.findFirstOrThrow({ where: { ...active, id: args.studentId }, select: { id: true } });
-      return db.transaction.create({ data: { userId, ...args }, select: transactionFields });
+      return db.transaction.create({ data: { userId, ...args, time: args.time ?? new Date() }, select: transactionFields });
     });
-  tool("write", "update_transaction", "修改已有流水的分值或说明。", byId.extend({
-    value: value.optional(), description: description.optional(),
-  }), async (db, { id, value, description }) => {
-    if (value === undefined && description === undefined) throw new BusinessError("请选择要修改的字段。");
-    return db.transaction.update({ where: { ...activeTransaction, id }, data: { value, description }, select: transactionFields });
+  tool("write", "update_transaction", "修改已有流水的分值、说明或业务时间 time，创建时间 createdAt 保持不变。", byId.extend({
+    value: value.optional(), description: description.optional(), time: dates.optional(),
+  }), async (db, { id, value, description, time }) => {
+    if (value === undefined && description === undefined && time === undefined) throw new BusinessError("请选择要修改的字段。");
+    return db.transaction.update({ where: { ...activeTransaction, id }, data: { value, description, time }, select: transactionFields });
   });
   tool("write", "delete_transaction", "软删除一笔积分流水。", byId, (db, { id }) =>
     db.transaction.update({ where: { ...activeTransaction, id }, data: { deletedAt: new Date() }, select: { id: true } }));
@@ -113,23 +115,32 @@ export function createServer(userId: string, scope: McpScope) {
   tool("write", "change_group_members", "批量添加或移除学生。若造成聚合体成员重复，整批取消。", members,
     (db, args) => changeMembers(db, userId, "group", args));
 
+  const range = { startTime: dates.nullish(), endTime: dates.nullish() };
   tool("read", "list_clusters", "分页搜索聚合体。", search,
-    (db, args) => db.cluster.findMany({ where: find(args.query), select: namedFields, ...paging(args) }));
-  tool("read", "get_cluster", "查看直接成员、小组和整个聚合体的有效积分合计。", byId, async (db, { id }) => {
+    (db, args) => db.cluster.findMany({ where: find(args.query), select: clusterFields, ...paging(args) }));
+  tool("read", "get_cluster", "查看直接成员、小组和按流水业务时间统计的有效积分合计（含起点，不含终点）。", byId, async (db, { id }) => {
     const where = { ...active, id };
     const cluster = await db.cluster.findFirstOrThrow({ where, select: {
-      ...namedFields, students: studentRefs, groups: { where: active, select: { id: true, name: true } },
+      ...clusterFields, students: studentRefs, groups: { where: active, select: { id: true, name: true } },
     } });
     const membership = { clusters: { some: where } };
-    const score = await db.transaction.aggregate({ where: { ...active, student: { ...active,
-      OR: [membership, { groups: { some: { ...active, ...membership } } }],
-    } }, _sum: { value: true } });
+    const score = await db.transaction.aggregate({ where: {
+      ...active, time: { gte: cluster.startTime ?? undefined, lt: cluster.endTime ?? undefined },
+      student: { ...active,
+        OR: [membership, { groups: { some: { ...active, ...membership } } }],
+      },
+    }, _sum: { value: true } });
     return { ...cluster, score: score._sum.value ?? 0 };
   });
-  tool("write", "create_cluster", "创建空聚合体。", named,
-    (db, { name }) => db.cluster.create({ data: { name, userId }, select: namedFields }));
+  tool("write", "create_cluster", "创建空聚合体，可指定业务时间范围（含起点，不含终点），省略或传 null 表示该侧不限。", named.extend(range),
+    (db, args) => db.cluster.create({ data: { ...args, userId }, select: clusterFields }));
+  tool("write", "update_cluster_time_range", "修改统计的业务时间范围（含起点，不含终点）。省略的边界保持不变，传 null 清除该侧限制。",
+    byId.extend(range), (db, { id, startTime, endTime }) => {
+      if (startTime === undefined && endTime === undefined) throw new BusinessError("请指定要修改的时间边界。");
+      return db.cluster.update({ where: { ...active, id }, data: { startTime, endTime }, select: clusterFields });
+    });
   tool("write", "rename_cluster", "修改聚合体名称。", rename, (db, { id, name }) =>
-    db.cluster.update({ where: { ...active, id }, data: { name }, select: namedFields }));
+    db.cluster.update({ where: { ...active, id }, data: { name }, select: clusterFields }));
   tool("write", "delete_cluster", "软删除聚合体，保留小组、学生和流水。", byId, (db, { id }) =>
     db.cluster.update({ where: { ...active, id }, data: { deletedAt: new Date() }, select: { id: true } }));
   tool("write", "change_cluster_members", "批量添加或移除直属学生及小组。学生只能通过一条路径加入。", members.extend({

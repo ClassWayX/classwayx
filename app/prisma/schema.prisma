@@ -23,9 +23,10 @@ model Transaction {
   userId      String
   value       Int
   description String
+  time        DateTime // 业务上的时间，可以随时修改
   student     Student   @relation(fields: [studentId], references: [id])
   studentId   String
-  createdAt   DateTime  @default(now())
+  createdAt   DateTime  @default(now()) // 数据库里的创造时间
   deletedAt   DateTime?
 }
 
@@ -39,13 +40,17 @@ model Group {
   deletedAt DateTime?
 }
 
-/// 一个聚合体，可以用来灵活地统计分数
+/// 一个聚合体，可以用来灵活地统计分数。
+/// 可以包含 groups、students，也可以设置起止时间。
+/// 可以用来统计指定 groups 或 students 在某一个时间段内的所有 transaction。
 model Cluster {
   id        String    @id @default(uuid(7))
   userId    String
   name      String
   groups    Group[]
   students  Student[]
+  startTime DateTime? // null 代表无边界
+  endTime   DateTime?
   createdAt DateTime  @default(now())
   deletedAt DateTime?
 }

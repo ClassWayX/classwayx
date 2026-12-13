@@ -127,6 +127,32 @@ describe.skipIf(!databaseUrl)("MCP over Streamable HTTP", () => {
     expect((await invoke(reader, "get_cluster", { id: cluster })).students).toEqual([]);
   });
 
+  it("filters backdated transactions by business time and supports open cluster bounds", async () => {
+    const { id: studentId } = await create("student", "补录");
+    const args = { studentId, value: 3, description: "课堂表现" };
+    const before = Date.now();
+    const current = await invoke(writer, "create_transaction", args);
+    expect(Date.parse(current.time)).toBeGreaterThanOrEqual(before);
+    expect(Date.parse(current.time)).toBeLessThanOrEqual(Date.now());
+
+    const startTime = "2025-01-01T00:00:00.000Z";
+    const endTime = "2025-01-02T00:00:00.000Z";
+    const row = await invoke(writer, "create_transaction", { ...args, time: "2025-01-01T08:00:00+08:00" });
+    expect(row.time).toBe(startTime);
+    const edited = await invoke(writer, "update_transaction", { id: current.id, time: endTime });
+    expect(edited).toMatchObject({ time: endTime, createdAt: current.createdAt });
+    expect(await invoke(reader, "list_transactions", { studentId, from: startTime, until: endTime })).toEqual([row]);
+
+    const { id } = await invoke(writer, "create_cluster", { name: "时间范围", startTime, endTime });
+    await add("cluster", id, [studentId]);
+    const read = () => invoke(reader, "get_cluster", { id });
+    expect(await read()).toMatchObject({ startTime, endTime, score: 3 });
+    await invoke(writer, "update_cluster_time_range", { id, startTime: endTime, endTime: null });
+    expect(await read()).toMatchObject({ startTime: endTime, endTime: null, score: 3 });
+    await invoke(writer, "update_cluster_time_range", { id, startTime: null });
+    expect(await read()).toMatchObject({ startTime: null, endTime: null, score: 6 });
+  });
+
   it("edits scores and atomically soft-deletes active transactions with the student", async () => {
     const { id } = await create("student", "记分");
     const { id: cluster } = await create("cluster", "统计");
