@@ -23,8 +23,8 @@ const groups = [
   {
     title: "面板",
     items: [
-      { label: "MCP 服务器", icon: Server, segment: "mcp-servers" },
       { label: "数据集", icon: Database, segment: "clusters" },
+      { label: "MCP 服务器", icon: Server, segment: "mcp-servers" },
     ],
   },
   {
@@ -94,7 +94,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
           title={expanded ? "收起侧栏" : "展开侧栏"}
           aria-expanded={expanded}
         />
-        <div className="px-6 pb-4 pt-2">
+        <div className="px-4 pb-4 pt-2 sm:px-6">
           {children}
         </div>
       </SidebarInset>

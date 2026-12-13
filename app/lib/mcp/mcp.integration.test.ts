@@ -2,8 +2,12 @@ import { randomUUID, createHash } from "node:crypto";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/mcp/route";
+import { getClusterDashboard } from "@/app/dashboard/_utils/data";
+import { clusterSearchParamsSchema, type ClusterFilters } from "@/app/dashboard/_utils/searchParams";
 import { authenticateKey, generateKey, listKeys, rotateKey } from "./keys";
 import { getPrisma } from "@/lib/prisma";
+
+vi.mock("server-only", () => ({}));
 
 const url = new URL("https://classwayx.example/api/mcp");
 
@@ -151,6 +155,63 @@ describe.skipIf(!databaseUrl)("MCP over Streamable HTTP", () => {
     expect(await read()).toMatchObject({ startTime: endTime, endTime: null, score: 3 });
     await invoke(writer, "update_cluster_time_range", { id, startTime: null });
     expect(await read()).toMatchObject({ startTime: null, endTime: null, score: 6 });
+  });
+
+  it("keeps dashboard totals in sync with MCP while filtering only the ledger", async () => {
+    const { id: directStudentId } = await create("student", "直属");
+    const { id: groupMemberId } = await create("student", "组员");
+    const { id: groupId } = await create("group", "统计组");
+    const startTime = "2026-01-01T00:00:00Z";
+    const endTime = "2026-01-02T00:00:00Z";
+    const { id: clusterId } = await invoke(writer, "create_cluster", {
+      name: "混合成员",
+      startTime,
+      endTime,
+    });
+    await add("group", groupId, [groupMemberId]);
+    await add("cluster", clusterId, [directStudentId], [groupId]);
+
+    const directStudentEntry = {
+      studentId: directStudentId,
+      value: 5,
+      description: "补录",
+      time: startTime,
+    };
+    await invoke(writer, "create_transaction", directStudentEntry);
+    await invoke(writer, "create_transaction", { ...directStudentEntry, studentId: groupMemberId, value: -2 });
+    await invoke(writer, "create_transaction", { ...directStudentEntry, time: endTime });
+
+    async function loadDashboard(selection: Partial<ClusterFilters> = {}) {
+      const filters = clusterSearchParamsSchema.parse({ clusterId, ...selection });
+      const { dashboard } = await getClusterDashboard({ userId: alice, filters });
+      return dashboard;
+    }
+
+    const cluster = await invoke(reader, "get_cluster", { id: clusterId });
+    expect(cluster.score).toBe(3);
+    expect(await loadDashboard()).toMatchObject({
+      totalScore: cluster.score,
+      transactionCount: 2,
+      ledger: { totalScore: cluster.score },
+    });
+    expect(await loadDashboard({ groupId })).toMatchObject({
+      directStudents: [{ score: 5 }],
+      groups: [{ score: -2 }],
+      totalScore: cluster.score,
+      ledger: { totalScore: -2 },
+    });
+
+    const individual = await loadDashboard({ studentId: directStudentId });
+    expect(individual?.ledger.totalScore).toBe(5);
+
+    const otherUser = await getClusterDashboard({
+      userId: bob,
+      filters: clusterSearchParamsSchema.parse({ clusterId }),
+    });
+    expect(otherUser.dashboard).toBeNull();
+
+    await invoke(writer, "delete_group", { id: groupId });
+    expect((await loadDashboard())?.ledger.totalScore).toBe(5);
   });
 
   it("edits scores and atomically soft-deletes active transactions with the student", async () => {
