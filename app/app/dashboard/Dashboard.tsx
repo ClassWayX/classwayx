@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useSelectedLayoutSegment } from "next/navigation";
 import { Database, GraduationCap, ListOrdered, Server, Users } from "lucide-react";
 import {
   Sidebar,
@@ -17,43 +18,38 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import ClustersSection from "@/app/dashboard/_components/ClustersSection";
-import StudentsSection from "@/app/dashboard/_components/StudentsSection";
-import TransactionsSection from "@/app/dashboard/_components/TransactionsSection";
-import GroupsSection from "@/app/dashboard/_components/GroupsSection";
-import McpServersSection from "./_components/McpServersSection";
 
 const groups = [
   {
     title: "面板",
     items: [
-      { label: "MCP 服务器", icon: Server, component: McpServersSection },
-      { label: "数据集", icon: Database, component: ClustersSection },
+      { label: "MCP 服务器", icon: Server, segment: "mcp-servers" },
+      { label: "数据集", icon: Database, segment: "clusters" },
     ],
   },
   {
     title: "原始数据",
     items: [
-      { label: "学生", icon: GraduationCap, component: StudentsSection },
-      { label: "积分流水", icon: ListOrdered, component: TransactionsSection },
-      { label: "小组", icon: Users, component: GroupsSection },
+      { label: "学生", icon: GraduationCap, segment: "students" },
+      { label: "积分流水", icon: ListOrdered, segment: "transactions" },
+      { label: "小组", icon: Users, segment: "groups" },
     ],
   },
 ];
 
-export default function Dashboard() {
+export default function Dashboard({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider className="h-dvh">
-      <DashboardContent />
+      <DashboardContent>{children}</DashboardContent>
     </SidebarProvider>
   );
 }
 
-function DashboardContent() {
+function DashboardContent({ children }: { children: React.ReactNode }) {
   const { isMobile, open, openMobile, setOpenMobile } = useSidebar();
   const expanded = isMobile ? openMobile : open;
-  const [activeItem, setActiveItem] = useState(groups[0].items[0]);
-  const ActiveSection = activeItem.component;
+  const segment = useSelectedLayoutSegment();
+  const activeItem = groups.flatMap(group => group.items).find(item => item.segment === segment);
 
   return (
     <>
@@ -71,12 +67,11 @@ function DashboardContent() {
                     {items.map((item) => (
                       <SidebarMenuItem key={item.label}>
                         <SidebarMenuButton
-                          type="button"
+                          render={<Link href={`/dashboard/${item.segment}`} />}
                           isActive={activeItem === item}
-                          aria-current={activeItem === item ? "true" : undefined}
+                          aria-current={activeItem === item ? "page" : undefined}
                           title={expanded ? undefined : item.label}
                           onClick={() => {
-                            setActiveItem(item);
                             if (isMobile) setOpenMobile(false);
                           }}
                         >
@@ -92,7 +87,7 @@ function DashboardContent() {
           </nav>
         </SidebarContent>
       </Sidebar>
-      <SidebarInset aria-label={activeItem.label} className="min-w-0 overflow-auto">
+      <SidebarInset aria-label={activeItem?.label} className="min-w-0 overflow-auto">
         <SidebarTrigger
           className="m-2 shrink-0 h-8 w-8"
           aria-label={expanded ? "收起侧栏" : "展开侧栏"}
@@ -100,7 +95,7 @@ function DashboardContent() {
           aria-expanded={expanded}
         />
         <div className="px-6 pb-4 pt-2">
-          <ActiveSection />
+          {children}
         </div>
       </SidebarInset>
     </>
