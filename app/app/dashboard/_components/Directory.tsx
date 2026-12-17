@@ -1,24 +1,9 @@
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getPagination, type DirectoryFilters, type Pagination } from "../_utils/searchParams";
-import type { ScoreEntry } from "../_utils/data";
-import { EmptyRecords, FilterForm, FilterSelect, PageLinks } from "./Records";
-
-// The default order from the score query is descending by total score.
-export function getDirectoryPage<Entry extends ScoreEntry>(entries: Entry[], filters: DirectoryFilters) {
-  const search = filters.q.toLowerCase();
-  const matches = entries.filter((entry) => entry.name.toLowerCase().includes(search));
-
-  if (filters.sort === "name") {
-    matches.sort((first, second) => first.name.localeCompare(second.name, "zh-CN"));
-  }
-  if (filters.sort === "new") {
-    matches.sort((first, second) => second.createdAt.getTime() - first.createdAt.getTime());
-  }
-
-  const pagination = getPagination(matches.length, filters.page);
-  const { offset, pageSize } = pagination;
-  return { rows: matches.slice(offset, offset + pageSize), pagination };
-}
+import type { DirectoryFilters } from "../_utils/searchParams";
+import type { Pagination } from "../_utils/pagination";
+import { EmptyRecords } from "./EmptyRecords";
+import { FilterForm, FilterSelect } from "./FilterForm";
+import { PageLinks } from "./PageLinks";
 
 type DirectoryProps = {
   kind: "students" | "groups";

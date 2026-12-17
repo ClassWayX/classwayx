@@ -1,39 +1,11 @@
 import Link from "next/link";
 import { TableCell, TableRow } from "@/components/ui/table";
-import { requireUserId } from "@/utils/requireUserId";
-import { getScoreDirectory, type GroupScore } from "../_utils/data";
-import { groupSearchParamsSchema, formatQueryString } from "../_utils/searchParams";
-import { Directory, getDirectoryPage } from "./Directory";
-import { FilterSelect, formatDate, RecordDetails } from "./Records";
+import { RecordDetails } from "../../_components/RecordDetails";
+import { formatDate } from "../../_utils/formatDate";
+import type { GroupScore } from "../../_utils/memberScores";
+import { formatQueryString } from "../../_utils/searchParams";
 
-export default async function GroupsSection({ searchParams }: PageProps<"/dashboard/groups">) {
-  const filters = groupSearchParamsSchema.parse(await searchParams);
-  const userId = await requireUserId("/dashboard/groups" + formatQueryString(filters));
-  const { students, groups } = await getScoreDirectory(userId);
-
-  const matchingGroups = filters.studentId
-    ? groups.filter((group) => group.students.some((student) => student.id === filters.studentId))
-    : groups;
-  const { rows, pagination } = getDirectoryPage(matchingGroups, filters);
-
-  return (
-    <Directory
-      kind="groups"
-      filters={filters}
-      pagination={pagination}
-      hasRecords={groups.length > 0}
-      membershipFilter={
-        <FilterSelect name="studentId" value={filters.studentId} label="全部学生" options={students} />
-      }
-    >
-      {rows.map((group) => (
-        <GroupRow key={group.id} group={group} />
-      ))}
-    </Directory>
-  );
-}
-
-function GroupRow({ group }: { group: GroupScore }) {
+export function GroupRow({ group }: { group: GroupScore }) {
   const averageScore = group.average?.toFixed(2) ?? "—";
   const historyHref = "/dashboard/transactions" + formatQueryString({ groupId: group.id });
 

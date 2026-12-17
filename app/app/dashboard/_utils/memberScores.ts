@@ -1,13 +1,11 @@
 import "server-only";
 import type { Cluster, Prisma } from "@/app/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
-import type { ClusterFilters } from "./searchParams";
-import { findTransactionPage, type TransactionPage } from "./transactions";
 
-const nameFields = { id: true, name: true } as const;
+export const nameFields = { id: true, name: true } as const;
 const directoryFields = { ...nameFields, createdAt: true } as const;
 
-type ClusterRange = Pick<Cluster, "id" | "startTime" | "endTime">;
+export type ClusterRange = Pick<Cluster, "id" | "startTime" | "endTime">;
 
 type ScoreRequest = {
   db: Prisma.TransactionClient;
@@ -15,7 +13,7 @@ type ScoreRequest = {
   cluster?: ClusterRange;
 };
 
-async function findMemberScores({ db, userId, cluster }: ScoreRequest) {
+export async function findMemberScores({ db, userId, cluster }: ScoreRequest) {
   const active = { userId, deletedAt: null };
   const groupFilter: Prisma.GroupWhereInput = { ...active };
   const studentFilter: Prisma.StudentWhereInput = { ...active };
@@ -108,89 +106,7 @@ export async function getScoreDirectory(userId: string) {
   );
 }
 
-type ScoreDirectory = Awaited<ReturnType<typeof getScoreDirectory>>;
+export type ScoreDirectory = Awaited<ReturnType<typeof getScoreDirectory>>;
 export type StudentScore = ScoreDirectory["students"][number];
 export type GroupScore = ScoreDirectory["groups"][number];
 export type ScoreEntry = StudentScore | GroupScore;
-
-export type ClusterDashboard = ScoreDirectory & {
-  cluster: ClusterRange & { name: string };
-  directStudents: StudentScore[];
-  totalScore: number;
-  transactionCount: number;
-  selected?: ScoreEntry;
-  ledger: TransactionPage;
-};
-
-type ClusterRequest = {
-  userId: string;
-  filters: ClusterFilters;
-};
-
-type ClusterDashboardResult = {
-  clusters: Pick<Cluster, "id" | "name">[];
-  dashboard: ClusterDashboard | null;
-};
-
-export async function getClusterDashboard({
-  userId,
-  filters,
-}: ClusterRequest): Promise<ClusterDashboardResult> {
-  return getPrisma().$transaction(
-    async (db) => {
-      const availableClusters = await db.cluster.findMany({
-        where: { userId, deletedAt: null },
-        select: {
-          ...nameFields,
-          startTime: true,
-          endTime: true,
-        },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      });
-      const clusters = availableClusters.map(({ id, name }) => ({ id, name }));
-      const cluster = filters.clusterId
-        ? availableClusters.find((candidate) => candidate.id === filters.clusterId)
-        : availableClusters[0];
-      if (!cluster) return { clusters, dashboard: null };
-
-      const { students, groups, transactionFilter } = await findMemberScores({ db, userId, cluster });
-
-      // The membership filter above includes only this cluster's groups. MCP disallows overlapping paths.
-      const directStudents = students.filter((student) => student.groups.length === 0);
-      const totalScore = students.reduce((sum, student) => sum + student.score, 0);
-      const transactionCount = students.reduce((sum, student) => sum + student.transactionCount, 0);
-
-      // Resolve the selection against this user's roster before narrowing the ledger.
-      const selected =
-        students.find((student) => student.id === filters.studentId) ??
-        groups.find((group) => group.id === filters.groupId);
-
-      if (selected?.kind === "student") {
-        transactionFilter.studentId = { in: [selected.id] };
-      } else if (selected?.kind === "group") {
-        transactionFilter.studentId = { in: selected.students.map((student) => student.id) };
-      }
-
-      const ledger = await findTransactionPage({
-        db,
-        where: transactionFilter,
-        page: filters.page,
-      });
-
-      return {
-        clusters,
-        dashboard: {
-          cluster,
-          students,
-          groups,
-          directStudents,
-          totalScore,
-          transactionCount,
-          selected,
-          ledger,
-        },
-      };
-    },
-    { isolationLevel: "RepeatableRead" },
-  );
-}

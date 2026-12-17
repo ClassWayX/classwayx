@@ -1,8 +1,47 @@
 import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatQueryString, type QueryParams } from "../_utils/searchParams";
-import type { TransactionPage } from "../_utils/transactions";
-import { EmptyRecords, formatDateTime, PageLinks, RecordDetails } from "./Records";
+import type { TransactionPage } from "../_utils/findTransactionPage";
+import { formatDateTime } from "../_utils/formatDate";
+import { EmptyRecords } from "./EmptyRecords";
+import { PageLinks } from "./PageLinks";
+import { RecordDetails } from "./RecordDetails";
+
+type TransactionTableProps = {
+  ledger: TransactionPage;
+  filters: QueryParams;
+};
+
+export function TransactionTable({ ledger, filters }: TransactionTableProps) {
+  const { transactions, pagination, totalScore } = ledger;
+  if (!transactions.length) return <EmptyRecords title="暂无符合条件的流水" />;
+
+  return (
+    <div id="results" className="@container flex flex-col gap-3 scroll-mt-28">
+      <p className="text-xs text-muted-foreground">
+        {pagination.totalItems} 笔流水 · 合计 {signedScore(totalScore)} 分
+      </p>
+      <Table className="table-fixed tabular-nums">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-24 @lg:w-44">发生时间</TableHead>
+            <TableHead className="@lg:w-32">
+              学生<span className="@lg:hidden"> / 说明</span>
+            </TableHead>
+            <TableHead className="hidden @lg:table-cell">说明</TableHead>
+            <TableHead className="w-24 text-right">积分</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {transactions.map((transaction) => (
+            <TransactionRow key={transaction.id} transaction={transaction} />
+          ))}
+        </TableBody>
+      </Table>
+      <PageLinks filters={filters} pagination={pagination} />
+    </div>
+  );
+}
 
 function signedScore(value: number) {
   return value > 0 ? "+" + value : String(value);
@@ -38,41 +77,5 @@ function TransactionRow({ transaction }: TransactionRowProps) {
       </TableCell>
       <TableCell className="text-right font-medium">{signedScore(value)}</TableCell>
     </TableRow>
-  );
-}
-
-type TransactionTableProps = {
-  ledger: TransactionPage;
-  filters: QueryParams;
-};
-
-export function TransactionTable({ ledger, filters }: TransactionTableProps) {
-  const { transactions, pagination, totalScore } = ledger;
-  if (!transactions.length) return <EmptyRecords title="暂无符合条件的流水" />;
-
-  return (
-    <div id="results" className="@container flex flex-col gap-3 scroll-mt-28">
-      <p className="text-xs text-muted-foreground">
-        {pagination.totalItems} 笔流水 · 合计 {signedScore(totalScore)} 分
-      </p>
-      <Table className="table-fixed tabular-nums">
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-24 @lg:w-44">发生时间</TableHead>
-            <TableHead className="@lg:w-32">
-              学生<span className="@lg:hidden"> / 说明</span>
-            </TableHead>
-            <TableHead className="hidden @lg:table-cell">说明</TableHead>
-            <TableHead className="w-24 text-right">积分</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {transactions.map((transaction) => (
-            <TransactionRow key={transaction.id} transaction={transaction} />
-          ))}
-        </TableBody>
-      </Table>
-      <PageLinks filters={filters} pagination={pagination} />
-    </div>
   );
 }

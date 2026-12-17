@@ -2,8 +2,8 @@ import { randomUUID, createHash } from "node:crypto";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/mcp/route";
-import { getClusterDashboard } from "@/app/dashboard/_utils/data";
-import { clusterSearchParamsSchema, type ClusterFilters } from "@/app/dashboard/_utils/searchParams";
+import { getClusterDashboard } from "@/app/dashboard/clusters/_utils/getClusterDashboard";
+import { clusterSearchParamsSchema, type ClusterFilters } from "@/app/dashboard/clusters/_utils/searchParams";
 import { authenticateKey, generateKey, listKeys, rotateKey } from "./keys";
 import { getPrisma } from "@/lib/prisma";
 

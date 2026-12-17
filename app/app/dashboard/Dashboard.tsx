@@ -18,6 +18,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
 
 const groups = [
   {
@@ -94,7 +95,10 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
           title={expanded ? "收起侧栏" : "展开侧栏"}
           aria-expanded={expanded}
         />
-        <div className="px-4 pb-4 pt-2 sm:px-6">
+        <div className={cn(
+          "px-4 pt-2 sm:px-6",
+          segment === "clusters" ? "@container flex min-h-0 flex-1 flex-col" : "pb-4",
+        )}>
           {children}
         </div>
       </SidebarInset>
