@@ -116,6 +116,7 @@ export function createServer(userId: string, scope: McpScope) {
     (db, args) => changeMembers(db, userId, "group", args));
 
   const range = { startTime: dates.nullish(), endTime: dates.nullish() };
+  const clusterNamePath = "名称用 / 分隔各级文件夹和聚合体名称，例如 本学期/第一周/出勤。用 // 表示名称中的字面斜杠，例如 出勤//迟到 显示为 出勤/迟到。";
   tool("read", "list_clusters", "分页搜索聚合体。", search,
     (db, args) => db.cluster.findMany({ where: find(args.query), select: clusterFields, ...paging(args) }));
   tool("read", "get_cluster", "查看直接成员、小组和按流水业务时间统计的有效积分合计（含起点，不含终点）。", byId, async (db, { id }) => {
@@ -132,14 +133,14 @@ export function createServer(userId: string, scope: McpScope) {
     }, _sum: { value: true } });
     return { ...cluster, score: score._sum.value ?? 0 };
   });
-  tool("write", "create_cluster", "创建空聚合体，可指定业务时间范围（含起点，不含终点），省略或传 null 表示该侧不限。", named.extend(range),
+  tool("write", "create_cluster", "创建空聚合体，可指定业务时间范围（含起点，不含终点），省略或传 null 表示该侧不限。" + clusterNamePath, named.extend(range),
     (db, args) => db.cluster.create({ data: { ...args, userId }, select: clusterFields }));
   tool("write", "update_cluster_time_range", "修改统计的业务时间范围（含起点，不含终点）。省略的边界保持不变，传 null 清除该侧限制。",
     byId.extend(range), (db, { id, startTime, endTime }) => {
       if (startTime === undefined && endTime === undefined) throw new BusinessError("请指定要修改的时间边界。");
       return db.cluster.update({ where: { ...active, id }, data: { startTime, endTime }, select: clusterFields });
     });
-  tool("write", "rename_cluster", "修改聚合体名称。", rename, (db, { id, name }) =>
+  tool("write", "rename_cluster", "修改聚合体名称，可通过修改名称中的路径移动聚合体。" + clusterNamePath, rename, (db, { id, name }) =>
     db.cluster.update({ where: { ...active, id }, data: { name }, select: clusterFields }));
   tool("write", "delete_cluster", "软删除聚合体，保留小组、学生和流水。", byId, (db, { id }) =>
     db.cluster.update({ where: { ...active, id }, data: { deletedAt: new Date() }, select: { id: true } }));
