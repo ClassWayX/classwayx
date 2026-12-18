@@ -6,10 +6,8 @@ services:
       context: ./app
       target: migrator
     image: ${APP_MIGRATION_IMAGE:-classwayx-app-migration}
-    env_file:
-      - ./app/.env
     environment:
-      APP_USER_DATABASE_URL: ""
+      DATABASE_URL: "postgresql://${DB_USER:?}:${DB_PASSWORD:?}@postgres:5432/${APP_DB_NAME:?}?schema=app"
     restart: "no"
     depends_on:
       db-init:
@@ -22,11 +20,11 @@ services:
     image: ${APP_IMAGE:-classwayx-app-prod}
     ports:
       - "6700:3000"
-    env_file:
-      - ./app/.env
     environment:
-      DATABASE_URL: ""
+      APP_USER_DATABASE_URL: "postgresql://${APP_USER:?}:${APP_USER_PASSWORD:?}@postgres:5432/${APP_DB_NAME:?}?schema=app"
       AUTH_API_KEY: ${AUTH_API_KEY:?}
+      APP_SIGN_IN_URL: ${APP_SIGN_IN_URL:-${BETTER_AUTH_URL:?}/sign-in}
+      APP_RETURN_URL: ${APP_RETURN_URL:?}
     restart: always
     depends_on:
       app-db-migration:
@@ -38,18 +36,18 @@ services:
     image: ${POSTGRES_IMAGE:-postgres:17.10-alpine3.24}
     container_name: classwayx-db-init
     environment:
-      LARK_BOT_USER: ${LARK_BOT_USER}
-      LARK_BOT_USER_PASSWORD: ${LARK_BOT_USER_PASSWORD}
-      LARK_BOT_DB_NAME: ${LARK_BOT_DB_NAME}
+      LARK_BOT_USER: ${LARK_BOT_USER:?}
+      LARK_BOT_USER_PASSWORD: ${LARK_BOT_USER_PASSWORD:?}
+      LARK_BOT_DB_NAME: ${LARK_BOT_DB_NAME:?}
       AUTH_USER: ${AUTH_USER:?}
       APP_USER: ${APP_USER:?}
       AUTH_USER_PASSWORD: ${AUTH_USER_PASSWORD:?}
       APP_USER_PASSWORD: ${APP_USER_PASSWORD:?}
       AUTH_DB_NAME: ${AUTH_DB_NAME:?}
       APP_DB_NAME: ${APP_DB_NAME:?}
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_DB: ${DB_NAME}
-      PGPASSWORD: ${DB_PASSWORD}
+      POSTGRES_USER: ${DB_USER:?}
+      POSTGRES_DB: ${DB_NAME:?}
+      PGPASSWORD: ${DB_PASSWORD:?}
     depends_on:
       postgres:
         condition: service_healthy
@@ -77,8 +75,8 @@ services:
       target: migrator
     image: ${LARK_BOT_MIGRATION_IMAGE:-lark-bot-db-migration}
     container_name: lark-bot-db-migration-container
-    env_file:
-      - ./lark-bot/.env
+    environment:
+      DATABASE_URL: "postgresql://${DB_USER:?}:${DB_PASSWORD:?}@postgres:5432/${LARK_BOT_DB_NAME:?}?schema=app"
     command: npx prisma migrate deploy
     restart: "no"
     depends_on:
@@ -93,11 +91,12 @@ services:
     container_name: classwayx-lark-bot-prod-container
     ports:
       - "6701:3000"
-    env_file:
-      - ./lark-bot/.env
     environment:
-      DATABASE_URL: ""
-      AUTH_API_KEY: ${AUTH_API_KEY}
+      LARK_BOT_USER_DATABASE_URL: "postgresql://${LARK_BOT_USER:?}:${LARK_BOT_USER_PASSWORD:?}@postgres:5432/${LARK_BOT_DB_NAME:?}?schema=app"
+      AUTH_API_KEY: ${AUTH_API_KEY:?}
+      SIGN_IN_URL: ${SIGN_IN_URL:-${BETTER_AUTH_URL:?}/sign-in}
+      LARK_BOT_URL: ${LARK_BOT_URL:?}
+      LARK_BOT_API_KEY_ENCRYPTION_KEY: ${LARK_BOT_API_KEY_ENCRYPTION_KEY:?}
     restart: always
     depends_on:
       lark-bot-db-migration:
@@ -108,11 +107,8 @@ services:
       context: ./auth
       target: migrator
     image: ${AUTH_MIGRATION_IMAGE:-classwayx-auth-migration}
-    env_file:
-      - ./auth/.env
     environment:
-      BETTER_AUTH_SECRET: ""
-      AUTH_USER_DATABASE_URL: ""
+      DATABASE_URL: "postgresql://${DB_USER:?}:${DB_PASSWORD:?}@postgres:5432/${AUTH_DB_NAME:?}?schema=app"
     restart: "no"
     depends_on:
       db-init:
@@ -125,11 +121,11 @@ services:
     image: ${AUTH_IMAGE:-classwayx-auth-prod}
     ports:
       - "6702:3000"
-    env_file:
-      - ./auth/.env
     environment:
-      DATABASE_URL: ""
-      AUTH_API_KEY: ${AUTH_API_KEY}
+      AUTH_USER_DATABASE_URL: "postgresql://${AUTH_USER:?}:${AUTH_USER_PASSWORD:?}@postgres:5432/${AUTH_DB_NAME:?}?schema=app"
+      AUTH_API_KEY: ${AUTH_API_KEY:?}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?}
     restart: always
     depends_on:
       auth-db-migration:
@@ -140,13 +136,13 @@ services:
     container_name: classwayx-postgres-container
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER:?}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: ${DB_NAME:?}
     volumes:
       - classwayx-pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:?} -d ${DB_NAME:?}"]
       interval: 5s
       timeout: 5s
       retries: 5

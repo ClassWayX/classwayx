@@ -153,6 +153,8 @@ jobs:
         shell: bash
         run: |
           export AUTH_API_KEY=compose-config-only
+          export BETTER_AUTH_SECRET=compose-config-only
+          export LARK_BOT_API_KEY_ENCRYPTION_KEY=compose-config-only
           source_image="docker.io/library/$(docker compose --env-file .env.example -f docker-compose.yml \
             config --no-env-resolution --images postgres)"
           target_image="$ACR_REGISTRY/$ACR_NAMESPACE/classwayx.postgres:${source_image##*:}"
