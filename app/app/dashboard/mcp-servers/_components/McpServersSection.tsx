@@ -22,12 +22,28 @@ const endpoint = () => new URL("/api/mcp", window.location.origin).href;
 type KeyList = Awaited<ReturnType<typeof listDashboardKeys>>;
 
 export default function McpServersSection() {
+  return (
+    <McpServersView
+      listKeys={listDashboardKeys}
+      createKey={createDashboardKey}
+      rotateKey={rotateDashboardKey}
+    />
+  );
+}
+
+type McpServersViewProps = {
+  listKeys: typeof listDashboardKeys;
+  createKey: typeof createDashboardKey;
+  rotateKey: typeof rotateDashboardKey;
+};
+
+export function McpServersView({ listKeys, createKey, rotateKey }: McpServersViewProps) {
   const [keys, setKeys] = useState<KeyList | "error" | null>(null);
   const [loadRequest, setLoadRequest] = useState({ retry: false });
 
   useEffect(() => {
     let active = true;
-    listDashboardKeys().then(records => {
+    listKeys().then(records => {
       if (!active) return;
       setKeys(records);
       if (loadRequest.retry) toast.add({ type: "success", title: "Key 状态已更新" });
@@ -37,7 +53,7 @@ export default function McpServersSection() {
       toast.add({ type: "error", title: "无法加载 Key 状态", description: "请重试。" });
     });
     return () => { active = false; };
-  }, [loadRequest]);
+  }, [listKeys, loadRequest]);
 
   function reloadKeys(retry = false) {
     setKeys(null);
@@ -61,8 +77,8 @@ export default function McpServersSection() {
     startTransition(async () => {
       try {
         const result = expectedCreatedAt
-          ? await rotateDashboardKey(requested, expectedCreatedAt)
-          : await createDashboardKey(requested);
+          ? await rotateKey(requested, expectedCreatedAt)
+          : await createKey(requested);
         if (result) {
           setSecret(result.key);
           toast.add({ id, type: "success", title: title + " 已生成", timeout: 5000 });
