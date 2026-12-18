@@ -1,6 +1,7 @@
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { DirectoryFilters } from "../_utils/searchParams";
+import { formatQueryString, type DirectoryFilters } from "../_utils/searchParams";
 import type { Pagination } from "../_utils/pagination";
+import { ContentTransition } from "./ContentTransition";
 import { EmptyRecords } from "./EmptyRecords";
 import { FilterForm, FilterSelect } from "./FilterForm";
 import { PageLinks } from "./PageLinks";
@@ -26,9 +27,10 @@ export function Directory({
   const title = isStudentDirectory ? "学生" : "小组";
   const placeholder = isStudentDirectory ? "搜索学生姓名" : "搜索小组名称";
   const emptyTitle = hasRecords ? "没有匹配的" + title : "暂无" + title;
+  const hasResults = pagination.totalItems > 0;
 
   return (
-    <section id="results" className="@container flex scroll-mt-16 flex-col gap-5">
+    <section id="results" className="dashboard-page-enter @container flex scroll-mt-16 flex-col gap-5">
       <h1 className="text-2xl font-extrabold">{title}</h1>
       <FilterForm filters={filters} placeholder={placeholder}>
         {membershipFilter}
@@ -43,10 +45,11 @@ export function Directory({
         />
       </FilterForm>
 
-      {pagination.totalItems === 0 ? (
-        <EmptyRecords title={emptyTitle} />
-      ) : (
-        <>
+      <ContentTransition
+        changeKey={formatQueryString({ ...filters, page: pagination.currentPage })}
+        className={hasResults ? undefined : "flex min-w-0 flex-1 flex-col"}
+      >
+        {hasResults ? (
           <Table className="table-fixed tabular-nums">
             <TableHeader>
               <TableRow>
@@ -61,9 +64,11 @@ export function Directory({
             </TableHeader>
             <TableBody>{children}</TableBody>
           </Table>
-          <PageLinks pagination={pagination} filters={filters} />
-        </>
-      )}
+        ) : (
+          <EmptyRecords title={emptyTitle} />
+        )}
+      </ContentTransition>
+      {hasResults && <PageLinks pagination={pagination} filters={filters} />}
     </section>
   );
 }

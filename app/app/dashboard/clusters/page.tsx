@@ -1,4 +1,5 @@
 import { requireUserId } from "@/utils/requireUserId";
+import { ContentTransition } from "../_components/ContentTransition";
 import { EmptyRecords } from "../_components/EmptyRecords";
 import { formatQueryString } from "../_utils/searchParams";
 import { ClusterLedger } from "./_components/ClusterLedger";
@@ -26,7 +27,7 @@ export default async function ClustersPage({ searchParams }: PageProps<"/dashboa
 
   if (!dashboard) {
     return (
-      <div className="flex flex-col gap-5 pb-4">
+      <div className="dashboard-page-enter flex flex-col gap-5 pb-4">
         {header}
         <EmptyRecords
           title={clusters.length ? "数据集不可用，请重新选择" : "暂无数据集"}
@@ -48,9 +49,11 @@ export default async function ClustersPage({ searchParams }: PageProps<"/dashboa
   const clearSelectionHref = formatQueryString({ clusterId: cluster.id, view: currentView?.id });
 
   return (
-    <div className="@container flex min-w-0 flex-col gap-4 pb-4 @min-[700px]:min-h-0 @min-[700px]:flex-1">
+    <div className="dashboard-page-enter @container flex min-w-0 flex-col gap-4 pb-4 @min-[700px]:min-h-0 @min-[700px]:flex-1">
       {header}
-      <ClusterSummary dashboard={dashboard} />
+      <ContentTransition changeKey={cluster.id} className="w-fit">
+        <ClusterSummary dashboard={dashboard} />
+      </ContentTransition>
       {currentView ? (
         <ClusterPanel
           views={viewLinks}
@@ -59,9 +62,11 @@ export default async function ClustersPage({ searchParams }: PageProps<"/dashboa
           selectedId={selected?.id}
           ledger={<ClusterLedger dashboard={dashboard} view={currentView.id} />}
         >
-          {currentView.id === "students" && <StudentScoreList dashboard={dashboard} view={currentView.id} />}
-          {currentView.id === "groups" && <GroupScoreList dashboard={dashboard} view={currentView.id} />}
-          {currentView.id === "grouped" && <GroupedScores dashboard={dashboard} view={currentView.id} />}
+          <ContentTransition changeKey={clearSelectionHref} className="min-w-0">
+            {currentView.id === "students" && <StudentScoreList dashboard={dashboard} view={currentView.id} />}
+            {currentView.id === "groups" && <GroupScoreList dashboard={dashboard} view={currentView.id} />}
+            {currentView.id === "grouped" && <GroupedScores dashboard={dashboard} view={currentView.id} />}
+          </ContentTransition>
         </ClusterPanel>
       ) : (
         <EmptyRecords title="数据集暂无成员" hint="可通过 MCP 加入学生或小组。" />

@@ -39,13 +39,13 @@ export function ClusterPickerTree({ tree, onSelect, depth = 0 }: ClusterPickerTr
     <ul>
       {Array.from(tree.folders, ([name, folder]) => (
         <li key={name}>
-          <details className="[&[open]>summary>svg:first-child]:rotate-90">
+          <details className="disclosure-transition [&[open]>summary>svg:first-child]:rotate-90">
             <summary
               className="flex h-8 cursor-pointer list-none items-center gap-1.5 px-2.5 text-xs font-medium hover:bg-muted focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
               style={{ paddingInlineStart: indentAtDepth(depth) }}
               title={name}
             >
-              <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+              <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-150" />
               <Folder aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               <span className="truncate">{name}</span>
             </summary>

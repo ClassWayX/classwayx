@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition, useSyncExternalStore } from "react";
+import { motion } from "motion/react";
 import type { McpScope } from "@/app/generated/prisma/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -89,12 +90,12 @@ export default function McpServersSection() {
   }
 
   return (
-    <section className="flex max-w-2xl flex-col gap-5">
+    <section className="dashboard-page-enter flex max-w-2xl flex-col gap-5">
       <h1 className="text-2xl font-extrabold">MCP 服务器</h1>
       <div className="flex flex-col gap-2">
         <h2 className="font-medium">连接地址</h2>
         <code className="break-all">{url}</code>
-        <details>
+        <details className="disclosure-transition">
           <summary className="cursor-pointer">客户端配置示例</summary>
           <pre className="my-3 overflow-auto">{config}</pre>
           <Button variant="outline" onClick={() => copy(config, "客户端配置")}>复制配置</Button>
@@ -103,13 +104,18 @@ export default function McpServersSection() {
       <Separator />
       <h2 className="font-medium">API Key</h2>
       {keys === null && <p role="status">正在加载 Key 状态…</p>}
-      {keys === "error" && <div>
+      {keys === "error" && <motion.div initial={{ opacity: 0.7 }} animate={{ opacity: 1 }}>
         <Button variant="outline" onClick={() => reloadKeys(true)}>重新加载 Key 状态</Button>
-      </div>}
+      </motion.div>}
       {Array.isArray(keys) && scopes.map((item) => {
         const record = keys.find((key) => key.scope === item);
         return (
-          <div key={item} className="flex flex-wrap items-center justify-between gap-3">
+          <motion.div
+            key={item}
+            initial={{ opacity: 0.7 }}
+            animate={{ opacity: 1 }}
+            className="flex flex-wrap items-center justify-between gap-3"
+          >
             <div>
               <h3>{labels[item]} Key</h3>
               <p className="text-sm text-muted-foreground">
@@ -139,7 +145,7 @@ export default function McpServersSection() {
             ) : (
               <Button disabled={pending} onClick={() => generate(item)}>生成{labels[item]} Key</Button>
             )}
-          </div>
+          </motion.div>
         );
       })}
       <Separator />

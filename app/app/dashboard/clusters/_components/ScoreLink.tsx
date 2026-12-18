@@ -29,7 +29,7 @@ export function ScoreLink({ dashboard, view, entry, subtitle }: ScoreLinkProps) 
       aria-current={isSelected || undefined}
       title={entry.name}
       className={cn(
-        "flex items-center justify-between gap-2 px-3 py-2 hover:bg-muted",
+        "flex items-center justify-between gap-2 px-3 py-2 transition-[background-color,color,box-shadow] duration-150 hover:bg-muted motion-reduce:transition-colors",
         entry.kind === "group" && "font-semibold",
         isMuted && "text-muted-foreground",
         isSelected && "bg-accent font-bold ring-1 ring-foreground ring-inset",

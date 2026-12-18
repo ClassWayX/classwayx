@@ -11,7 +11,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/das
   const { students, groups, ledger } = await getTransactionHistory({ userId, filters });
 
   return (
-    <section className="flex flex-col gap-5">
+    <section className="dashboard-page-enter flex flex-col gap-5">
       <h1 className="text-2xl font-extrabold">积分流水</h1>
       <TransactionFiltersForm filters={filters} students={students} groups={groups} />
       <TransactionTable ledger={ledger} filters={filters} />

@@ -3,6 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatQueryString, type QueryParams } from "../_utils/searchParams";
 import type { TransactionPage } from "../_utils/findTransactionPage";
 import { formatDateTime } from "../_utils/formatDate";
+import { ContentTransition } from "./ContentTransition";
 import { EmptyRecords } from "./EmptyRecords";
 import { PageLinks } from "./PageLinks";
 import { RecordDetails } from "./RecordDetails";
@@ -14,32 +15,42 @@ type TransactionTableProps = {
 
 export function TransactionTable({ ledger, filters }: TransactionTableProps) {
   const { transactions, pagination, totalScore } = ledger;
-  if (!transactions.length) return <EmptyRecords title="暂无符合条件的流水" />;
+  const hasResults = transactions.length > 0;
 
   return (
-    <div id="results" className="@container flex flex-col gap-3 scroll-mt-28">
-      <p className="text-xs text-muted-foreground">
-        {pagination.totalItems} 笔流水 · 合计 {signedScore(totalScore)} 分
-      </p>
-      <Table className="table-fixed tabular-nums">
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-24 @lg:w-44">发生时间</TableHead>
-            <TableHead className="@lg:w-32">
-              学生<span className="@lg:hidden"> / 说明</span>
-            </TableHead>
-            <TableHead className="hidden @lg:table-cell">说明</TableHead>
-            <TableHead className="w-24 text-right">积分</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {transactions.map((transaction) => (
-            <TransactionRow key={transaction.id} transaction={transaction} />
-          ))}
-        </TableBody>
-      </Table>
-      <PageLinks filters={filters} pagination={pagination} />
-    </div>
+    <ContentTransition
+      changeKey={formatQueryString({ ...filters, page: pagination.currentPage })}
+      id={hasResults ? "results" : undefined}
+      className={hasResults ? "@container flex flex-col gap-3 scroll-mt-28" : "flex min-w-0 flex-1 flex-col"}
+    >
+      {hasResults ? (
+        <>
+          <p className="text-xs text-muted-foreground">
+            {pagination.totalItems} 笔流水 · 合计 {signedScore(totalScore)} 分
+          </p>
+          <Table className="table-fixed tabular-nums">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-24 @lg:w-44">发生时间</TableHead>
+                <TableHead className="@lg:w-32">
+                  学生<span className="@lg:hidden"> / 说明</span>
+                </TableHead>
+                <TableHead className="hidden @lg:table-cell">说明</TableHead>
+                <TableHead className="w-24 text-right">积分</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {transactions.map((transaction) => (
+                <TransactionRow key={transaction.id} transaction={transaction} />
+              ))}
+            </TableBody>
+          </Table>
+          <PageLinks filters={filters} pagination={pagination} />
+        </>
+      ) : (
+        <EmptyRecords title="暂无符合条件的流水" />
+      )}
+    </ContentTransition>
   );
 }
 

@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { motion } from "motion/react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { ContentTransition } from "../../_components/ContentTransition";
 import { ScoreViewSwitcher, type ScoreViewSwitcherProps } from "./ScoreViewSwitcher";
 
 type ClusterPanelProps = ScoreViewSwitcherProps & {
@@ -50,13 +52,13 @@ export function ClusterPanel({
 
   return (
     <div ref={panel} className="grid gap-6 @min-[700px]:min-h-0 @min-[700px]:flex-1 @min-[700px]:grid-cols-[1.2fr_1fr] @min-[700px]:grid-rows-1">
-      <section className="flex min-w-0 flex-col gap-3 @min-[700px]:overflow-auto">
+      <motion.section layoutScroll className="flex min-w-0 flex-col gap-3 @min-[700px]:overflow-auto">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">积分统计</h2>
           <ScoreViewSwitcher views={views} currentView={currentView} />
         </div>
         {children}
-      </section>
+      </motion.section>
 
       {isCompact && selectedId ? (
         <Sheet
@@ -73,13 +75,15 @@ export function ClusterPanel({
           </SheetContent>
         </Sheet>
       ) : (
-        <section
-          key={selectedId}
-          className="flex min-w-0 flex-col gap-3 @min-[700px]:overflow-auto"
-        >
-          <h2 className="flex min-h-8 items-center font-semibold">积分流水</h2>
-          {ledger}
-        </section>
+        <ContentTransition changeKey={selectedId ?? null} className="flex min-h-0 min-w-0 flex-col">
+          <section
+            key={selectedId}
+            className="flex min-w-0 flex-col gap-3 @min-[700px]:min-h-0 @min-[700px]:flex-1 @min-[700px]:overflow-auto"
+          >
+            <h2 className="flex min-h-8 items-center font-semibold">积分流水</h2>
+            {ledger}
+          </section>
+        </ContentTransition>
       )}
     </div>
   );

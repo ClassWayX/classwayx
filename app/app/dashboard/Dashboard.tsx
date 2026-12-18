@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
+import { useId } from "react";
+import { motion } from "motion/react";
 import { Database, GraduationCap, ListOrdered, Server, Users } from "lucide-react";
 import {
   Sidebar,
@@ -51,15 +53,19 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const expanded = isMobile ? openMobile : open;
   const segment = useSelectedLayoutSegment();
   const activeItem = groups.flatMap(group => group.items).find(item => item.segment === segment);
+  const activeLayoutId = useId();
 
   return (
     <>
       <Sidebar collapsible="icon">
-        <SidebarHeader className="px-4 py-4 group-data-[collapsible=icon]:hidden">
-          <h1 className="text-xl font-semibold sm:text-2xl">班级管理</h1>
+        <SidebarHeader
+          aria-hidden={!isMobile && !expanded}
+          className="max-h-16 shrink-0 overflow-hidden px-4 py-4 motion-safe:transition-[max-height,padding,opacity] motion-safe:duration-200 group-data-[collapsible=icon]:max-h-0 group-data-[collapsible=icon]:py-0 group-data-[collapsible=icon]:opacity-0"
+        >
+          <h1 className="whitespace-nowrap text-xl font-semibold sm:text-2xl">班级管理</h1>
         </SidebarHeader>
         <SidebarContent>
-          <nav aria-label="控制台导航">
+          <nav aria-label="控制台导航" className="isolate">
             {groups.map(({ title, items }) => (
               <SidebarGroup key={title}>
                 <SidebarGroupLabel render={<h2 />}>{title}</SidebarGroupLabel>
@@ -72,12 +78,23 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                           isActive={activeItem === item}
                           aria-current={activeItem === item ? "page" : undefined}
                           title={expanded ? undefined : item.label}
+                          className="relative data-active:overflow-visible data-active:bg-transparent data-active:hover:bg-transparent"
                           onClick={() => {
                             if (isMobile) setOpenMobile(false);
                           }}
                         >
+                          {activeItem === item && (
+                            <motion.span
+                              aria-hidden="true"
+                              layoutId={activeLayoutId}
+                              layoutDependency={segment}
+                              initial={false}
+                              transition={{ type: "spring", visualDuration: 0.2, bounce: 0 }}
+                              className="pointer-events-none absolute inset-0 -z-10 bg-sidebar-accent"
+                            />
+                          )}
                           <item.icon aria-hidden="true" />
-                          <span className="group-data-[collapsible=icon]:sr-only">{item.label}</span>
+                          <span className="min-w-0 transition-opacity duration-200 group-data-[collapsible=icon]:opacity-0">{item.label}</span>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                     ))}
