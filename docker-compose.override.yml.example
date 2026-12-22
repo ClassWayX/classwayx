@@ -3,6 +3,9 @@
 
 services:
   app-db-migration:
+    build:
+      context: ./app
+      target: migrator
     image: classwayx-app-migration-dev
     volumes:
       - ./app/prisma:/app/prisma
@@ -10,6 +13,7 @@ services:
 
   app:
     build:
+      context: ./app
       target: dev
     image: classwayx-app-dev
     ports: !override
@@ -22,6 +26,9 @@ services:
       - /app/app/generated/prisma
 
   lark-bot-db-migration:
+    build:
+      context: ./lark-bot
+      target: migrator
     image: classwayx-lark-bot-migration-dev
     volumes:
       - ./lark-bot/prisma:/app/prisma
@@ -43,6 +50,9 @@ services:
       - /app/app/generated/prisma
 
   auth-db-migration:
+    build:
+      context: ./auth
+      target: migrator
     image: classwayx-auth-migration-dev
     volumes:
       - ./auth/prisma:/app/prisma
@@ -50,6 +60,7 @@ services:
 
   auth:
     build:
+      context: ./auth
       target: dev
     image: classwayx-auth-dev
     ports: !override

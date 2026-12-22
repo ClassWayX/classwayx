@@ -1,10 +1,7 @@
 # 基础文件使用生产配置，本地开发由 docker-compose.override.yml 覆盖。
-# build 用于显式构建生产镜像；接入镜像仓库后使用 pull 和 up --no-build。
+# 生产使用已构建的镜像，本地构建配置位于 docker-compose.override.yml。
 services:
   app-db-migration:
-    build:
-      context: ./app
-      target: migrator
     image: ${APP_MIGRATION_IMAGE:-classwayx-app-migration}
     environment:
       DATABASE_URL: "postgresql://${DB_USER:?}:${DB_PASSWORD:?}@postgres:5432/${APP_DB_NAME:?}?schema=app"
@@ -14,9 +11,6 @@ services:
         condition: service_completed_successfully
 
   app:
-    build:
-      context: ./app
-      target: runner
     image: ${APP_IMAGE:-classwayx-app-prod}
     ports:
       - "6700:3000"
@@ -70,9 +64,6 @@ services:
         -h postgres -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -f /app/db_init.sql
 
   lark-bot-db-migration:
-    build:
-      context: ./lark-bot
-      target: migrator
     image: ${LARK_BOT_MIGRATION_IMAGE:-lark-bot-db-migration}
     container_name: lark-bot-db-migration-container
     environment:
@@ -84,9 +75,6 @@ services:
         condition: service_completed_successfully
 
   lark-bot:
-    build:
-      context: ./lark-bot
-      target: runner
     image: ${LARK_BOT_IMAGE:-classwayx-lark-bot-prod}
     container_name: classwayx-lark-bot-prod-container
     ports:
@@ -103,9 +91,6 @@ services:
         condition: service_completed_successfully
 
   auth-db-migration:
-    build:
-      context: ./auth
-      target: migrator
     image: ${AUTH_MIGRATION_IMAGE:-classwayx-auth-migration}
     environment:
       DATABASE_URL: "postgresql://${DB_USER:?}:${DB_PASSWORD:?}@postgres:5432/${AUTH_DB_NAME:?}?schema=app"
@@ -115,9 +100,6 @@ services:
         condition: service_completed_successfully
 
   auth:
-    build:
-      context: ./auth
-      target: runner
     image: ${AUTH_IMAGE:-classwayx-auth-prod}
     ports:
       - "6702:3000"

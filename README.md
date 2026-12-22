@@ -39,6 +39,8 @@ cp docker-compose.override.yml.example docker-compose.override.yml
 
 然后，如果有需要，可以自己修改开发环境下 `docker-compose.override.yml` 文件里的镜像名、容器名或端口映射设置等。
 
+已有开发环境升级时，请同步示例文件中的 `build` 配置至本地 override，保留自己的端口和容器配置。
+
 ### 3. 配置环境变量
 
 ```bash
@@ -80,21 +82,21 @@ docker compose down
 
 ## 开发与生产配置
 
-`docker-compose.yml` 定义生产配置：应用使用 `runner` 镜像阶段，数据库迁移使用独立的 `migrator` 镜像阶段，源码和 Prisma 文件包含在各自镜像中。数据库初始化使用部署目录中的 `db_init.sql`。
+`docker-compose.yml` 定义生产服务的镜像、环境变量、依赖关系和数据卷等运行配置。生产镜像由 GitHub Actions 通过 Docker Buildx 构建，应用使用 `runner` 阶段，数据库迁移使用独立的 `migrator` 阶段。数据库初始化使用部署目录中的 `db_init.sql`。
 
-本地 `docker compose up` 自动合并未纳入版本管理的 `docker-compose.override.yml`，将应用切换为 `dev` 阶段并挂载源码。三个服务的开发端口通过 `!override` 分别替换为 `3000`、`3001`、`3002`；PostgreSQL 仅在开发环境发布到 `127.0.0.1:5432`。Prisma 客户端在开发镜像构建时生成，开发 override 使用独立的匿名卷保存生成结果。修改 schema 后可执行 `docker compose exec lark-bot npx prisma generate` 重新生成。
+本地 `docker compose up` 自动合并未纳入版本管理的 `docker-compose.override.yml`。override 定义六个应用及迁移镜像的构建上下文和阶段，应用使用 `dev` 阶段并挂载源码，迁移使用 `migrator` 阶段。三个服务的开发端口通过 `!override` 分别替换为 `3000`、`3001`、`3002`；PostgreSQL 仅在开发环境发布到 `127.0.0.1:5432`。Prisma 客户端在开发镜像构建时生成，开发 override 使用独立的匿名卷保存生成结果。修改 schema 后可执行 `docker compose exec lark-bot npx prisma generate` 重新生成。
 
-生产命令始终显式指定 `-f docker-compose.yml`，仅加载基础文件：
+生产命令始终显式指定 `-f docker-compose.yml`，仅加载基础文件。以下以已有的 `release.env` 为例：
 
 ```bash
 # 检查生产配置
-docker compose -f docker-compose.yml config -q
+docker compose --env-file .env --env-file release.env -f docker-compose.yml config -q
 
-# 在本地或 CI 中构建生产应用与迁移镜像
-docker compose -f docker-compose.yml build app app-db-migration lark-bot lark-bot-db-migration auth auth-db-migration
+# 拉取发布镜像
+docker compose --env-file .env --env-file release.env -f docker-compose.yml pull
 
 # 启动生产配置
-docker compose -f docker-compose.yml up -d --no-build
+docker compose --env-file .env --env-file release.env -f docker-compose.yml up -d --no-build
 ```
 
 两种配置沿用现有 Compose 项目名和 `classwayx-pgdata` 数据卷。在同一项目目录切换配置时会复用数据库数据和相关容器，不应同时运行两套配置。
