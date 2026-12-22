@@ -57,7 +57,7 @@ Compose 根据数据库配置拼接连接字符串，并将管理员连接字符
 docker compose up
 ```
 
-本地主应用使用 [localhost:3000](http://localhost:3000/)，飞书机器人使用 [localhost:3001](http://localhost:3001/)，认证服务使用 [localhost:3002](http://localhost:3002/)。主应用通过容器内网向 auth 查询会话。自定义开发端口时，请同步更新根目录 `.env` 中的 `APP_RETURN_URL`、`LARK_BOT_URL` 和 `BETTER_AUTH_URL`。主应用和飞书机器人的登录地址默认由 `BETTER_AUTH_URL` 拼接 `/sign-in`，也可以通过 `APP_SIGN_IN_URL` 和 `SIGN_IN_URL` 分别覆盖。
+本地主应用使用 [localhost:3000](http://localhost:3000/)，飞书机器人使用 [localhost:3001](http://localhost:3001/)，认证服务使用 [localhost:3002](http://localhost:3002/)。主应用通过容器内网向 auth 查询会话。自定义开发端口时，请同步更新根目录 `.env` 中的 `APP_PUBLIC_URL`、`LARK_BOT_PUBLIC_URL` 和 `AUTH_PUBLIC_URL`。三个公开地址均填写带协议、末尾无斜杠的绝对 URL。Compose 由 `AUTH_PUBLIC_URL` 拼接 `/sign-in`，同时分发给主应用和飞书机器人。
 
 ### 5. 日常开发
 
@@ -147,7 +147,7 @@ release.env
 
 服务器使用根目录 `.env` 和 `release.env.next` 两份环境变量文件，并显式指定基础 Compose 文件。`postgres` 和 `db-init` 共用发布文件中的 `POSTGRES_IMAGE`。服务器从 ACR 拉取 PostgreSQL、应用和迁移镜像后，执行一次 `docker compose up -d --no-build`。Compose 根据已有的 `depends_on` 等待 PostgreSQL 健康、初始化和 Prisma 迁移成功，再启动应用。
 
-主应用使用宿主机端口 6700。同域网关将 `/` 转给 app，将 `/sign-in`、`/sign-up`、`/api/auth/*` 和 auth 的 `/_next/*` 转给 auth（6702）。主应用生产静态资源使用 `/app-assets/_next/static/*`，沿用 app 的路由即可，Next.js 会处理该前缀。生产服务器的根目录 `.env` 使用 `APP_SIGN_IN_URL=/sign-in` 和 `APP_RETURN_URL=/`。
+主应用使用宿主机端口 6700。同域网关将 `/` 转给 app，将 `/sign-in`、`/sign-up`、`/api/auth/*` 和 auth 的 `/_next/*` 转给 auth（6702）。主应用生产静态资源使用 `/app-assets/_next/static/*`，沿用 app 的路由即可，Next.js 会处理该前缀。生产同域部署时，在根目录 `.env` 中将 `APP_PUBLIC_URL` 和 `AUTH_PUBLIC_URL` 设置为相同的对外绝对地址，例如 `https://classwayx.example.com`，`LARK_BOT_PUBLIC_URL` 使用飞书机器人的实际对外地址。
 
 发布成功后，`release.env.next` 才会替换为 `release.env`，保存本次发布使用的镜像地址。发布后可查看服务状态。
 

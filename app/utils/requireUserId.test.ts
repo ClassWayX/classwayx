@@ -20,11 +20,11 @@ afterEach(() => {
 });
 
 it.each([
-  ["http://localhost:3002/sign-in", "http://localhost:3000/", "http://localhost:3002/sign-in?redirect_url=http%3A%2F%2Flocalhost%3A3000%2Fdashboard"],
-  ["/sign-in", "/", "/sign-in?redirect_url=%2Fdashboard"],
+  ["http://localhost:3002/sign-in", "http://localhost:3000", "http://localhost:3002/sign-in?redirect_url=http%3A%2F%2Flocalhost%3A3000%2Fdashboard"],
+  ["https://app.example/sign-in", "https://app.example", "https://app.example/sign-in?redirect_url=https%3A%2F%2Fapp.example%2Fdashboard"],
 ])("redirects anonymous requests via %s", async (signIn, base, expected) => {
-  vi.stubEnv("APP_SIGN_IN_URL", signIn);
-  vi.stubEnv("APP_RETURN_URL", base);
+  vi.stubEnv("AUTH_SIGN_IN_URL", signIn);
+  vi.stubEnv("APP_PUBLIC_URL", base);
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({status: 200, data: null})));
   await expect(requireUserId("/dashboard")).rejects.toThrow("redirect");
   expect(redirect).toHaveBeenCalledWith(expected);

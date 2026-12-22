@@ -23,8 +23,8 @@ services:
     environment:
       APP_USER_DATABASE_URL: "postgresql://${APP_USER:?}:${APP_USER_PASSWORD:?}@postgres:5432/${APP_DB_NAME:?}?schema=app"
       AUTH_API_KEY: ${AUTH_API_KEY:?}
-      APP_SIGN_IN_URL: ${APP_SIGN_IN_URL:-${BETTER_AUTH_URL:?}/sign-in}
-      APP_RETURN_URL: ${APP_RETURN_URL:?}
+      AUTH_SIGN_IN_URL: ${AUTH_PUBLIC_URL:?}/sign-in
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:?}
     restart: always
     depends_on:
       app-db-migration:
@@ -94,8 +94,8 @@ services:
     environment:
       LARK_BOT_USER_DATABASE_URL: "postgresql://${LARK_BOT_USER:?}:${LARK_BOT_USER_PASSWORD:?}@postgres:5432/${LARK_BOT_DB_NAME:?}?schema=app"
       AUTH_API_KEY: ${AUTH_API_KEY:?}
-      SIGN_IN_URL: ${SIGN_IN_URL:-${BETTER_AUTH_URL:?}/sign-in}
-      LARK_BOT_URL: ${LARK_BOT_URL:?}
+      AUTH_SIGN_IN_URL: ${AUTH_PUBLIC_URL:?}/sign-in
+      LARK_BOT_PUBLIC_URL: ${LARK_BOT_PUBLIC_URL:?}
       LARK_BOT_API_KEY_ENCRYPTION_KEY: ${LARK_BOT_API_KEY_ENCRYPTION_KEY:?}
     restart: always
     depends_on:
@@ -125,7 +125,7 @@ services:
       AUTH_USER_DATABASE_URL: "postgresql://${AUTH_USER:?}:${AUTH_USER_PASSWORD:?}@postgres:5432/${AUTH_DB_NAME:?}?schema=app"
       AUTH_API_KEY: ${AUTH_API_KEY:?}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?}
+      BETTER_AUTH_URL: ${AUTH_PUBLIC_URL:?}
     restart: always
     depends_on:
       auth-db-migration:

@@ -17,8 +17,8 @@ afterEach(() => {
 });
 
 it.each(["/dashboard", "/create-class"] as const)("redirects signed-out visitors back to %s after login", async path => {
-  vi.stubEnv("SIGN_IN_URL", "https://auth.example/sign-in");
-  vi.stubEnv("LARK_BOT_URL", "https://bot.example");
+  vi.stubEnv("AUTH_SIGN_IN_URL", "https://auth.example/sign-in");
+  vi.stubEnv("LARK_BOT_PUBLIC_URL", "https://bot.example");
   vi.mocked(getSession).mockResolvedValueOnce({status: 200, data: null});
 
   await expect(requireUserId(path)).rejects.toThrow("redirect");
