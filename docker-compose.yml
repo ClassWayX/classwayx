@@ -108,6 +108,7 @@ services:
       AUTH_API_KEY: ${AUTH_API_KEY:?}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
       BETTER_AUTH_URL: ${AUTH_PUBLIC_URL:?}
+      AUTH_COOKIE_DOMAIN: ${AUTH_COOKIE_DOMAIN:-}
     restart: always
     depends_on:
       auth-db-migration:

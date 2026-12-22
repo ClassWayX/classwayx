@@ -151,6 +151,8 @@ release.env
 
 主应用使用宿主机端口 6700。同域网关将 `/` 转给 app，将 `/sign-in`、`/sign-up`、`/api/auth/*` 和 auth 的 `/_next/*` 转给 auth（6702）。主应用生产静态资源使用 `/app-assets/_next/static/*`，沿用 app 的路由即可，Next.js 会处理该前缀。生产同域部署时，在根目录 `.env` 中将 `APP_PUBLIC_URL` 和 `AUTH_PUBLIC_URL` 设置为相同的对外绝对地址，例如 `https://classwayx.example.com`，`LARK_BOT_PUBLIC_URL` 使用飞书机器人的实际对外地址。
 
+如需在不同子域名之间共享认证 Cookie，可在根目录 `.env` 中设置 `AUTH_COOKIE_DOMAIN=example.com`。该变量只填写域名，未设置或留空时使用 Better Auth 默认的 Host-only Cookie。
+
 发布成功后，`release.env.next` 才会替换为 `release.env`，保存本次发布使用的镜像地址。发布后可查看服务状态。
 
 ```bash

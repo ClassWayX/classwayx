@@ -6,6 +6,8 @@ import { MIN_PASSWORD_LENGTH } from "@/utils/auth-validation";
 import { usernameSignUp } from "@/utils/username-sign-up";
 
 function createAuth() {
+  const cookieDomain = process.env.AUTH_COOKIE_DOMAIN;
+
   return betterAuth({
     database: prismaAdapter(getPrisma(), {
       provider: "postgresql",
@@ -15,6 +17,12 @@ function createAuth() {
       enabled: true,
       minPasswordLength: MIN_PASSWORD_LENGTH,
     },
+    advanced: cookieDomain ? {
+      crossSubDomainCookies: {
+        enabled: true,
+        domain: cookieDomain,
+      },
+    } : {},
     plugins: [username({ displayUsername: false }), usernameSignUp()],
   });
 }
