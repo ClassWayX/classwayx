@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
 import { useId } from "react";
 import { motion } from "motion/react";
-import { Database, GraduationCap, ListOrdered, Server, Users } from "lucide-react";
+import {Database, GraduationCap, ListOrdered, LucideIcon, Server, Share2, Users} from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
-const groups = [
+const groups: { title: string, items: { label: string, icon: LucideIcon, segment: string }[] }[] = [
   {
     title: "面板",
     items: [
@@ -38,6 +38,12 @@ const groups = [
       { label: "小组", icon: Users, segment: "groups" },
     ],
   },
+  {
+    title: "管理",
+    items: [
+      { label: "数据分享", icon: Share2, segment: "share" },
+    ]
+  }
 ];
 
 export default function Dashboard({ children }: { children: React.ReactNode }) {

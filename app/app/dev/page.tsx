@@ -19,6 +19,7 @@ import { ScoreLink } from "@/app/dashboard/clusters/_components/ScoreLink";
 import { ScoreViewSwitcher } from "@/app/dashboard/clusters/_components/ScoreViewSwitcher";
 import { StudentScoreList } from "@/app/dashboard/clusters/_components/StudentScoreList";
 import { GroupRow } from "@/app/dashboard/groups/_components/GroupRow";
+import { DataSharePreview } from "@/app/dashboard/share/_components/DataSharePreview";
 import { StudentRow } from "@/app/dashboard/students/_components/StudentRow";
 import { TransactionFiltersForm } from "@/app/dashboard/transactions/_components/TransactionFiltersForm";
 import { transactionSearchParamsSchema } from "@/app/dashboard/transactions/_utils/searchParams";
@@ -154,6 +155,10 @@ export default function Dev() {
 
       <ComponentPreview name="McpServersSection">
         <McpServersExample />
+      </ComponentPreview>
+
+      <ComponentPreview name="DataShareView">
+        <DataSharePreview />
       </ComponentPreview>
 
       <ComponentPreview name="EmptyRecords">
