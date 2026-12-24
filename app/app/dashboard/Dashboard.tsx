@@ -22,7 +22,16 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
-const groups: { title: string, items: { label: string, icon: LucideIcon, segment: string }[] }[] = [
+type Groups = {
+  title: string,
+  items: {
+    label: string,
+    icon: LucideIcon,
+    segment: string,
+  }[]
+}[]
+
+const groups: Groups = [
   {
     title: "面板",
     items: [
