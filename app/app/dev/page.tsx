@@ -19,11 +19,11 @@ import { ScoreLink } from "@/app/dashboard/clusters/_components/ScoreLink";
 import { ScoreViewSwitcher } from "@/app/dashboard/clusters/_components/ScoreViewSwitcher";
 import { StudentScoreList } from "@/app/dashboard/clusters/_components/StudentScoreList";
 import { GroupRow } from "@/app/dashboard/groups/_components/GroupRow";
-import { DataSharePreview } from "@/app/dashboard/share/_components/DataSharePreview";
 import { StudentRow } from "@/app/dashboard/students/_components/StudentRow";
 import { TransactionFiltersForm } from "@/app/dashboard/transactions/_components/TransactionFiltersForm";
 import { transactionSearchParamsSchema } from "@/app/dashboard/transactions/_utils/searchParams";
 import { ComponentPreview } from "./_components/ComponentPreview";
+import { DataShareViewPreview } from "./_components/DataShareViewPreview";
 import { ClusterPickerTreeExample, DashboardErrorExample, McpServersExample } from "./_components/ClientExamples";
 import { clusters, dashboard, groups, ledger, students, views } from "./_utils/dashboardExamples";
 
@@ -158,7 +158,7 @@ export default function Dev() {
       </ComponentPreview>
 
       <ComponentPreview name="DataShareView">
-        <DataSharePreview />
+        <DataShareViewPreview />
       </ComponentPreview>
 
       <ComponentPreview name="EmptyRecords">

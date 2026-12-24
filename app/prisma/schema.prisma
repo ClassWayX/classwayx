@@ -1,6 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../app/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../app/generated/prisma"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -67,4 +68,14 @@ model McpApiKey {
   createdAt DateTime @default(now())
 
   @@id([userId, scope])
+}
+
+model SharedLink {
+  id        String    @id @default(uuid(7))
+  linkId    String    @unique
+  userId    String
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  @@unique([userId], map: "SharedLink_active_userId_key", where: { deletedAt: null })
 }
