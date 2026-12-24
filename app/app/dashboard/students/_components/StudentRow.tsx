@@ -7,7 +7,7 @@ import { formatQueryString } from "../../_utils/searchParams";
 
 export function StudentRow({ student }: { student: StudentScore }) {
   const groupNames = student.groups.map((group) => group.name).join("、");
-  const historyHref = "/dashboard/transactions" + formatQueryString({ studentId: student.id });
+  const historyHref = "./transactions" + formatQueryString({ studentId: student.id });
 
   return (
     <TableRow>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSelectedLayoutSegment } from "next/navigation";
+import { useSelectedLayoutSegment} from "next/navigation";
 import { useId } from "react";
 import { motion } from "motion/react";
 import {Database, GraduationCap, ListOrdered, LucideIcon, Server, Share2, Users} from "lucide-react";
@@ -28,42 +28,51 @@ type Groups = {
     label: string,
     icon: LucideIcon,
     segment: string,
-  }[]
+    show: boolean,
+  }[],
+  show: boolean,
 }[]
 
-const groups: Groups = [
-  {
-    title: "面板",
-    items: [
-      { label: "数据集", icon: Database, segment: "clusters" },
-      { label: "MCP 服务器", icon: Server, segment: "mcp-servers" },
-    ],
-  },
-  {
-    title: "原始数据",
-    items: [
-      { label: "学生", icon: GraduationCap, segment: "students" },
-      { label: "积分流水", icon: ListOrdered, segment: "transactions" },
-      { label: "小组", icon: Users, segment: "groups" },
-    ],
-  },
-  {
-    title: "管理",
-    items: [
-      { label: "数据分享", icon: Share2, segment: "share" },
-    ]
-  }
-];
-
-export default function Dashboard({ children }: { children: React.ReactNode }) {
+export default function Dashboard(props: {
+  children: React.ReactNode, isReadOnly: boolean
+}) {
   return (
     <SidebarProvider className="h-dvh">
-      <DashboardContent>{children}</DashboardContent>
+      <DashboardContent {...props} />
     </SidebarProvider>
   );
 }
 
-function DashboardContent({ children }: { children: React.ReactNode }) {
+function DashboardContent({ children, isReadOnly }: {
+  children: React.ReactNode, isReadOnly: boolean,
+}) {
+  const groups: Groups =  [
+    {
+      title: "面板",
+      items: [
+        { label: "数据集", icon: Database, segment: "clusters", show: true },
+        { label: "MCP 服务器", icon: Server, segment: "mcp-servers", show: !isReadOnly },
+      ],
+      show: true
+    },
+    {
+      title: "原始数据",
+      items: [
+        { label: "学生", icon: GraduationCap, segment: "students", show: true },
+        { label: "积分流水", icon: ListOrdered, segment: "transactions", show: true },
+        { label: "小组", icon: Users, segment: "groups", show: true },
+      ],
+      show: true
+    },
+    {
+      title: "管理",
+      items: [
+        { label: "数据分享", icon: Share2, segment: "share", show: true },
+      ],
+      show: !isReadOnly
+    }
+  ];
+
   const { isMobile, open, openMobile, setOpenMobile } = useSidebar();
   const expanded = isMobile ? openMobile : open;
   const segment = useSelectedLayoutSegment();
@@ -81,15 +90,19 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         </SidebarHeader>
         <SidebarContent>
           <nav aria-label="控制台导航" className="isolate">
-            {groups.map(({ title, items }) => (
+            {groups
+              .filter(item => item.show)
+              .map(({ title, items }) => (
               <SidebarGroup key={title}>
                 <SidebarGroupLabel render={<h2 />}>{title}</SidebarGroupLabel>
                 <SidebarGroupContent>
                   <SidebarMenu>
-                    {items.map((item) => (
+                    {items
+                      .filter(item => item.show)
+                      .map((item) => (
                       <SidebarMenuItem key={item.label}>
                         <SidebarMenuButton
-                          render={<Link href={`/dashboard/${item.segment}`} />}
+                          render={<Link href={`./${item.segment}`} />}
                           isActive={activeItem === item}
                           aria-current={activeItem === item ? "page" : undefined}
                           title={expanded ? undefined : item.label}

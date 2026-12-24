@@ -64,7 +64,7 @@ type TransactionRowProps = {
 
 function TransactionRow({ transaction }: TransactionRowProps) {
   const { student, description, time, value } = transaction;
-  const studentHistory = "/dashboard/transactions" + formatQueryString({ studentId: student.id });
+  const studentHistory = "./transactions" + formatQueryString({ studentId: student.id });
 
   return (
     <TableRow>

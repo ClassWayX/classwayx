@@ -7,7 +7,7 @@ import { formatQueryString } from "../../_utils/searchParams";
 
 export function GroupRow({ group }: { group: GroupScore }) {
   const averageScore = group.average?.toFixed(2) ?? "—";
-  const historyHref = "/dashboard/transactions" + formatQueryString({ groupId: group.id });
+  const historyHref = "./transactions" + formatQueryString({ groupId: group.id });
 
   return (
     <TableRow>
@@ -24,7 +24,7 @@ export function GroupRow({ group }: { group: GroupScore }) {
             <Link
               key={student.id}
               className="flex justify-between gap-2 hover:underline"
-              href={"/dashboard/transactions" + formatQueryString({ studentId: student.id })}
+              href={"./transactions" + formatQueryString({ studentId: student.id })}
             >
               {student.name}
               <span>{student.score}</span>
