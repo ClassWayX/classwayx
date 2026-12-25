@@ -16,7 +16,7 @@ const page = z.object({
 const search = page.extend({ query: z.string().optional() });
 const studentIds = z.array(id).max(100).default([]);
 const members = byId.extend({ operation: z.enum(["add", "remove"]), studentIds });
-const value = z.int32();
+const value = z.number();
 const description = z.string();
 const namedFields = { id: true, name: true, createdAt: true } as const;
 const clusterFields = { ...namedFields, startTime: true, endTime: true } as const;
@@ -86,7 +86,7 @@ export function createServer(userId: string, scope: McpScope) {
     }, select: transactionFields, ...paging(args) }));
   tool("read", "get_transaction", "查看一笔有效积分流水。", byId,
     (db, { id }) => db.transaction.findFirstOrThrow({ where: { ...activeTransaction, id }, select: transactionFields }));
-  tool("write", "create_transaction", "为指定学生记录整数积分和说明。省略 time 时使用当前时间。补录时请指定实际发生时间，例如今天可以补录昨天的流水。",
+  tool("write", "create_transaction", "为指定学生记录积分和说明，积分支持小数。省略 time 时使用当前时间。补录时请指定实际发生时间，例如今天可以补录昨天的流水。",
     z.object({ studentId: id, value, description, time: dates.optional().describe("业务发生时间（含时区的 ISO 8601），省略时使用当前时间。") }),
     async (db, args) => {
       await db.student.findFirstOrThrow({ where: { ...active, id: args.studentId }, select: { id: true } });

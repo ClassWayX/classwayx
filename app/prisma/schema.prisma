@@ -22,7 +22,7 @@ model Student {
 model Transaction {
   id          String    @id @default(uuid(7))
   userId      String
-  value       Int
+  value       Float
   description String
   time        DateTime // 业务上的时间，可以随时修改
   student     Student   @relation(fields: [studentId], references: [id])
