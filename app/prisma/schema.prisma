@@ -79,3 +79,10 @@ model SharedLink {
 
   @@unique([userId], map: "SharedLink_active_userId_key", where: { deletedAt: null })
 }
+
+model McpMemory {
+  userId    String   @id
+  version   String   @default(uuid()) @db.Uuid
+  content   String   @default("") // content 大小限制为 16 KiB
+  updatedAt DateTime @updatedAt
+}

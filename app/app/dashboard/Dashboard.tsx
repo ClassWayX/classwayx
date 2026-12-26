@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSelectedLayoutSegment} from "next/navigation";
 import { useId } from "react";
 import { motion } from "motion/react";
-import {Database, GraduationCap, ListOrdered, LucideIcon, Server, Share2, Users} from "lucide-react";
+import {Brain, Database, GraduationCap, ListOrdered, LucideIcon, Server, Share2, Users} from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -67,6 +67,12 @@ function DashboardContent({ children, isReadOnly }: {
     {
       title: "管理",
       items: [
+        {
+          label: "记忆",
+          icon: Brain,
+          segment: "memory",
+          show: !isReadOnly,
+        },
         { label: "数据分享", icon: Share2, segment: "share", show: true },
       ],
       show: !isReadOnly

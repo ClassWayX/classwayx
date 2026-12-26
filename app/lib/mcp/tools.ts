@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { Prisma, type McpScope } from "@/app/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
+import { editMemory, MemoryVersionError, readMemory, requireMemoryVersion } from "./memory";
 import { BusinessError, changeMembers } from "./members";
 
 const id = z.string().min(1);
@@ -28,12 +29,17 @@ function paging({ offset, limit }: z.output<typeof page>) {
 }
 
 export function createServer(userId: string, scope: McpScope) {
-  const server = new McpServer({ name: "classwayx", version: "1.0.0" });
+  const server = new McpServer({
+    name: "classwayx",
+    version: "1.0.0",
+  }, {
+    instructions: "处理 ClassWayX 请求前先调用 read_memory，参考用户约定理解请求，当次明确指令优先。所有业务工具都需要最新 memoryVersion。仅在用户明确要求记住、修改或忘记时编辑记忆。",
+  });
   const active = { userId, deletedAt: null };
   const activeTransaction = { ...active, student: active };
   const find = (query?: string) => ({ ...active, name: { contains: query, mode: "insensitive" as const } });
 
-  function tool<S extends z.ZodRawShape>(access: "read" | "write", toolName: string, summary: string,
+  function register<S extends z.ZodRawShape>(access: "read" | "write", toolName: string, summary: string,
     inputSchema: z.ZodObject<S>, run: (db: Db, input: z.output<z.ZodObject<S>>) => Promise<unknown>) {
     if (access === "write" && scope !== "READ_WRITE") return;
     server.registerTool(toolName, { description: summary, inputSchema, annotations: { readOnlyHint: access === "read" } },
@@ -47,17 +53,49 @@ export function createServer(userId: string, scope: McpScope) {
               await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${userId}, 0))`;
             }
             return run(tx, input);
-          }, { isolationLevel: access === "write" ? "ReadCommitted" : "RepeatableRead" });
+          }, { isolationLevel: access === "read" && toolName !== "read_memory" ? "RepeatableRead" : "ReadCommitted" });
           return { content: [{ type: "text", text: JSON.stringify(result) }] };
         } catch (error) {
           let message = "操作未完成，请稍后重试。";
           if (error instanceof BusinessError) message = error.message;
+          if (error instanceof MemoryVersionError) {
+            message = JSON.stringify({
+              error: "MEMORY_VERSION_MISMATCH",
+              message: error.message,
+            });
+          }
           if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
             message = "找不到指定的有效记录。";
           }
           return { isError: true, content: [{ type: "text", text: message }] };
         }
       });
+  }
+
+  const version = z.uuid({ error: "请调用 read_memory 获取有效的记忆版本 UUID。" }).describe("请先调用 read_memory，使用 read_memory 或 edit_memory 返回的最新 version。");
+  const requiredVersion = z.object({ memoryVersion: version });
+
+  register("read", "read_memory", "处理 ClassWayX 请求前读取账号的 Markdown 记忆和版本。空记忆也有版本。", z.object({}),
+    db => readMemory(db, userId));
+  register("write", "edit_memory", "仅按用户明确要求精确替换一处记忆，全文上限 16 KiB（UTF-8）。返回最新 version。", z.object({
+    version,
+    oldText: z.string().describe("唯一匹配的连续原文，包含空格和换行。仅首次写入空记忆时传空串。"),
+    newText: z.string().describe("替换后的片段，传空串删除。追加时保留定位原文并附上新内容。"),
+  }), (db, input) => editMemory(db, userId, input));
+
+  function tool<S extends z.ZodRawShape>(
+    access: "read" | "write",
+    toolName: string,
+    summary: string,
+    inputSchema: z.ZodObject<S>,
+    run: (db: Db, input: z.output<z.ZodObject<S>>) => Promise<unknown>,
+  ) {
+    const schema = inputSchema.extend(requiredVersion.shape);
+    register(access, toolName, summary + " 请先调用 read_memory。", schema, async (db, input) => {
+      await requireMemoryVersion(db, userId, requiredVersion.parse(input).memoryVersion);
+      // 业务工具会将参数展开到 Prisma，不能把版本字段传入业务表。
+      return run(db, inputSchema.parse(input));
+    });
   }
 
   tool("read", "list_students", "分页搜索学生，重名时请用 ID 确认。", search,

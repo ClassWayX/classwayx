@@ -39,6 +39,13 @@ describe.skipIf(!databaseUrl)("MCP over Streamable HTTP", () => {
     return client;
   }
   async function invoke(client: Client, name: string, args: Record<string, unknown>) {
+    if (name !== "read_memory" && name !== "edit_memory" && !("memoryVersion" in args)) {
+      const memory = await invoke(client, "read_memory", {});
+      args = {
+        ...args,
+        memoryVersion: memory.version,
+      };
+    }
     const result = await client.callTool({ name, arguments: args });
     const item = result.content[0];
     if (item.type !== "text" || result.isError) throw new Error(item.type === "text" ? item.text : "Invalid response");
@@ -72,7 +79,7 @@ describe.skipIf(!databaseUrl)("MCP over Streamable HTTP", () => {
     const db = getPrisma();
     const filter = { where: { userId: { in: [alice, bob] } } };
     await db.$transaction([db.transaction.deleteMany(filter), db.cluster.deleteMany(filter),
-      db.group.deleteMany(filter), db.student.deleteMany(filter), db.mcpApiKey.deleteMany(filter)]);
+      db.group.deleteMany(filter), db.student.deleteMany(filter), db.mcpMemory.deleteMany(filter), db.mcpApiKey.deleteMany(filter)]);
     await db.$disconnect();
     vi.unstubAllEnvs();
   });
@@ -97,6 +104,61 @@ describe.skipIf(!databaseUrl)("MCP over Streamable HTTP", () => {
     expect(names).toContain("get_cluster");
     expect(names).not.toContain("create_student");
     await expect(invoke(reader, "create_student", { name: "x" })).rejects.toThrow();
+  });
+
+  it("shares a stable empty version and gates every business tool by account and version", async () => {
+    const [first, second] = await Promise.all([reader, writer].map(client => invoke(client, "read_memory", {})));
+    expect(first.content).toBe("");
+    expect(first).toEqual(second);
+    expect((await reader.listTools()).tools.map(tool => tool.name)).not.toContain("edit_memory");
+    const edit = {
+      version: first.version,
+      oldText: "",
+      newText: "迟到扣 3 分",
+    };
+    await expect(invoke(reader, "edit_memory", edit)).rejects.toThrow();
+    for (const tool of (await writer.listTools()).tools) {
+      if (!["read_memory", "edit_memory"].includes(tool.name)) {
+        expect(tool.inputSchema.required).toContain("memoryVersion");
+      }
+    }
+    await expect(invoke(reader, "list_students", { memoryVersion: undefined })).rejects.toThrow("read_memory");
+    const race = await Promise.allSettled([invoke(writer, "edit_memory", edit), invoke(writer, "edit_memory", edit)]);
+    expect(race.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    const current = await invoke(reader, "read_memory", {});
+    expect(current.content).toBe(edit.newText);
+    expect(current.version).not.toBe(first.version);
+    await expect(invoke(writer, "edit_memory", edit)).rejects.toThrow("MEMORY_VERSION_MISMATCH");
+    await expect(invoke(other, "list_students", { memoryVersion: current.version })).rejects.toThrow("MEMORY_VERSION_MISMATCH");
+    await expect(invoke(reader, "list_students", { memoryVersion: first.version })).rejects.toThrow("MEMORY_VERSION_MISMATCH");
+    await expect(invoke(writer, "create_student", {
+      name: "旧版本",
+      memoryVersion: first.version,
+    })).rejects.toThrow("MEMORY_VERSION_MISMATCH");
+    expect(await invoke(reader, "list_students", { memoryVersion: current.version })).toEqual([]);
+  });
+
+  it("edits unique literal text, enforces the UTF-8 limit and rotates the version on clearing", async () => {
+    const { version } = await invoke(other, "read_memory", {});
+    const replace = (version: string, oldText: string, newText: string) => invoke(other, "edit_memory", {
+      version,
+      oldText,
+      newText,
+    });
+    const full = "甲".repeat(5461) + "x";
+    const created = await replace(version, "", full);
+    await expect(replace(created.version, "甲甲", "")).rejects.toThrow("多处");
+    await expect(replace(created.version, "x", "字")).rejects.toThrow("16 KiB");
+    await expect(replace(created.version, "y", "")).rejects.toThrow("找不到");
+    await expect(replace(created.version, "", "a")).rejects.toThrow("为空");
+    const edited = await replace(created.version, "甲x", "$&");
+    const memory = await invoke(other, "read_memory", {});
+    expect(memory.content).toBe(full.slice(0, -2) + "$&");
+    expect(memory.version).toBe(edited.version);
+    expect(await replace(edited.version, "$&", "$&")).toEqual(edited);
+    const cleared = await replace(edited.version, memory.content, "");
+    expect(cleared.version).not.toBe(version);
+    expect((await invoke(other, "read_memory", {})).content).toBe("");
   });
 
   it("scopes searches, details, writes and relationship targets to the key owner", async () => {

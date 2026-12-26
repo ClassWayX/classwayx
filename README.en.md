@@ -6,6 +6,7 @@ ClassWayX is a self-hosted classroom points system. Manage students and groups, 
 
 - **Data sharing** — Anyone with a link can view the shared data. Turning off sharing permanently revokes the link.
 - **MCP server** — Give AI clients read-only or read-write access to classroom data through `/api/mcp` using API keys.
+- **AI memory** — Let AI remember your conventions and preferences across MCP clients.
 - **Feishu notifications** — Configure multiple bot webhooks per class and send a message to all of them with one API request.
 
 ## Local development

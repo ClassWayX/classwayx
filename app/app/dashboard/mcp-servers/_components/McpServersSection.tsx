@@ -119,6 +119,7 @@ export function McpServersView({ listKeys, createKey, rotateKey }: McpServersVie
       </div>
       <Separator />
       <h2 className="font-medium">API Key</h2>
+      <p className="text-sm text-muted-foreground">只读和读写 Key 都能读取账号记忆，读写 Key 还可以修改或清空记忆。</p>
       {keys === null && <p role="status">正在加载 Key 状态…</p>}
       {keys === "error" && <motion.div initial={{ opacity: 0.7 }} animate={{ opacity: 1 }}>
         <Button variant="outline" onClick={() => reloadKeys(true)}>重新加载 Key 状态</Button>
