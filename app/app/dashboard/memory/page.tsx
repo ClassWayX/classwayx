@@ -1,8 +1,8 @@
 import { Separator } from "@/components/ui/separator";
 import { getPrisma } from "@/lib/prisma";
 import { requireUserId } from "@/utils/requireUserId";
+import { EmptyRecords } from "../_components/EmptyRecords";
 import { formatDateTime } from "../_utils/formatDate";
-import { MemoryViewer } from "./_components/MemoryViewer";
 import { MemoryDocument } from "./_components/MemoryDocument";
 
 export default async function MemoryPage() {
@@ -16,7 +16,7 @@ export default async function MemoryPage() {
   });
 
   return (
-    <section className="dashboard-page-enter flex max-w-2xl flex-col gap-5">
+    <section className="dashboard-page-enter flex flex-col gap-5">
       <header className="space-y-2">
         <h1 className="text-2xl font-extrabold">记忆</h1>
         <p className="text-sm text-muted-foreground">
@@ -30,14 +30,12 @@ export default async function MemoryPage() {
       </header>
       <Separator />
       {memory?.content ? (
-        <MemoryViewer>
-          <MemoryDocument content={memory.content} />
-        </MemoryViewer>
+        <MemoryDocument content={memory.content} />
       ) : (
-        <div className="space-y-2">
-          <h2 className="font-medium">还没有记忆</h2>
-          <p className="text-sm text-muted-foreground">试着对 AI 说「请在 ClassWayX 中记住，以后我说的赛季就是聚合体。」</p>
-        </div>
+        <EmptyRecords
+          title="还没有记忆"
+          hint="试着对 AI 说「请在 ClassWayX 中记住，以后我说的赛季就是聚合体。」"
+        />
       )}
     </section>
   );

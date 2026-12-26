@@ -3,12 +3,12 @@ import remarkGfm from "remark-gfm";
 
 export function MemoryDocument({ content }: { content: string }) {
   return (
-    <article className="space-y-4 min-h-8 pr-11 leading-7 wrap-anywhere
+    <article className="space-y-4 border p-4 leading-7 wrap-anywhere sm:p-6
       [&_h1]:text-xl [&_h2]:text-lg [&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold
       [&_ul]:list-disc [&_ol]:list-decimal [&_:is(ul,ol)]:pl-6
       [&_blockquote]:border-l-2 [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground
-      [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-background [&_pre]:p-3
-      [&_code]:text-sm [&_a]:underline [&_th]:bg-background
+      [&_pre]:overflow-x-auto [&_pre]:p-3
+      [&_code]:text-sm [&_a]:underline
       [&_:is(th,td)]:border [&_:is(th,td)]:px-3 [&_:is(th,td)]:py-1">
       <Markdown
         skipHtml
